@@ -181,7 +181,8 @@ public class WaitlistService {
             throw new BadRequestException("Booking purpose is mandatory.");
         }
 
-        Equipment equipment = entry.getEquipment();
+        Equipment equipment = equipmentRepository.findByIdWithPessimisticLock(entry.getEquipment().getId())
+                .orElse(entry.getEquipment());
 
         // Create booking (ignoring this waitlist entry's hold)
         Booking booking = new Booking();

@@ -27,9 +27,11 @@ import {
   Repeat,
   ArrowRight,
   TrendingDown,
-  Info
+  Info,
+  Wrench
 } from 'lucide-react';
 import { format } from 'date-fns';
+import { submitMaintenanceRequest } from '../api/maintenanceApi';
 
 export default function EquipmentDetail() {
   const { id } = useParams();
@@ -91,6 +93,42 @@ export default function EquipmentDetail() {
     purpose: '',
     notes: '',
   });
+
+  // Maintenance Problem Reporting State (Milestone 3 Task T1)
+  const [showReportModal, setShowReportModal] = useState(false);
+  const [reportTitle, setReportTitle] = useState('');
+  const [reportPriority, setReportPriority] = useState('MEDIUM');
+  const [reportDescription, setReportDescription] = useState('');
+  const [reportLoading, setReportLoading] = useState(false);
+  const [reportSuccess, setReportSuccess] = useState('');
+  const [reportError, setReportError] = useState('');
+
+  const handleSubmitReport = async (e) => {
+    e.preventDefault();
+    if (!reportDescription.trim()) return;
+    setReportLoading(true);
+    setReportError('');
+    setReportSuccess('');
+    try {
+      await submitMaintenanceRequest({
+        equipmentId: Number(id),
+        title: reportTitle.trim() || `Problem Report: ${equipment?.name || 'Equipment'}`,
+        priority: reportPriority,
+        description: reportDescription,
+      });
+      setReportSuccess('Problem reported successfully. Lab management has been notified.');
+      setTimeout(() => {
+        setShowReportModal(false);
+        setReportTitle('');
+        setReportDescription('');
+        setReportSuccess('');
+      }, 2500);
+    } catch (err) {
+      setReportError(err.message || 'Failed to submit problem report.');
+    } finally {
+      setReportLoading(false);
+    }
+  };
 
   const fetchEquipmentDetails = () => {
     setLoading(true);
@@ -550,6 +588,18 @@ export default function EquipmentDetail() {
                       <span>Configure Inter-Institution Sharing</span>
                     </button>
                   )}
+
+                  <button
+                    onClick={() => {
+                      setShowReportModal(true);
+                      setReportError('');
+                      setReportSuccess('');
+                    }}
+                    className="w-full py-2.5 px-4 rounded-xl text-xs font-semibold border border-rose-200 text-rose-700 hover:bg-rose-50 transition flex items-center justify-center space-x-1.5"
+                  >
+                    <Wrench className="w-3.5 h-3.5 text-rose-600" />
+                    <span>Report Equipment Problem</span>
+                  </button>
                 </div>
               ) : (
                 <Link
@@ -1230,6 +1280,109 @@ export default function EquipmentDetail() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Report Equipment Problem Modal */}
+      {showReportModal && (
+        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                <Wrench className="w-5 h-5 text-rose-600" /> Report Equipment Issue
+              </h3>
+              <button
+                onClick={() => setShowReportModal(false)}
+                className="text-slate-400 hover:text-slate-600"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {reportSuccess ? (
+              <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs flex items-center gap-2">
+                <CheckCircle2 className="w-5 h-5 text-emerald-600 flex-shrink-0" />
+                <span>{reportSuccess}</span>
+              </div>
+            ) : (
+              <form onSubmit={handleSubmitReport} className="space-y-4">
+                {reportError && (
+                  <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-xs">
+                    {reportError}
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Equipment
+                  </label>
+                  <p className="text-xs text-slate-900 font-bold bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                    {equipment.name} ({equipment.code || equipment.modelNumber || 'ID #' + equipment.id})
+                  </p>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Problem Summary / Title
+                  </label>
+                  <input
+                    type="text"
+                    value={reportTitle}
+                    onChange={(e) => setReportTitle(e.target.value)}
+                    placeholder="e.g. Unusual noise during spin cycle, laser failure, error code"
+                    className="w-full text-xs p-2.5 border border-slate-300 rounded-xl focus:ring-teal-500 focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Priority Level
+                  </label>
+                  <select
+                    value={reportPriority}
+                    onChange={(e) => setReportPriority(e.target.value)}
+                    className="w-full text-xs p-2.5 border border-slate-300 rounded-xl focus:ring-teal-500 focus:outline-none"
+                  >
+                    <option value="LOW">Low (Minor cosmetic / non-blocking)</option>
+                    <option value="MEDIUM">Medium (Degraded performance / warning message)</option>
+                    <option value="HIGH">High (Equipment inoperable / blocking research)</option>
+                    <option value="CRITICAL">Critical (Safety hazard / physical damage risk)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Description of Issue
+                  </label>
+                  <textarea
+                    rows={4}
+                    required
+                    value={reportDescription}
+                    onChange={(e) => setReportDescription(e.target.value)}
+                    placeholder="Describe symptoms, error codes, unusual sounds, or conditions under which failure occurred..."
+                    className="w-full text-xs p-3 border border-slate-300 rounded-xl focus:ring-teal-500 focus:outline-none"
+                  />
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowReportModal(false)}
+                    className="px-4 py-2 border border-slate-200 text-slate-600 rounded-xl text-xs hover:bg-slate-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={reportLoading}
+                    className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5"
+                  >
+                    {reportLoading ? 'Submitting...' : 'Submit Issue Ticket'}
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
         </div>
       )}

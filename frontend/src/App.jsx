@@ -5,7 +5,7 @@ import Navbar from './components/common/Navbar';
 import ProtectedRoute from './components/common/ProtectedRoute';
 import RoleGuard from './components/common/RoleGuard';
 
-// Pages
+// Pages - Milestone 1
 import Login from './pages/Login';
 import Register from './pages/Register';
 import ForgotPassword from './pages/ForgotPassword';
@@ -15,7 +15,7 @@ import EquipmentDetail from './pages/EquipmentDetail';
 import MyBookings from './pages/MyBookings';
 import PendingApprovals from './pages/PendingApprovals';
 
-// Milestone 2 Pages
+// Pages - Milestone 2
 import LiveMonitoring from './pages/LiveMonitoring';
 import UtilizationAnalytics from './pages/UtilizationAnalytics';
 import MyWaitlist from './pages/MyWaitlist';
@@ -24,6 +24,27 @@ import AccessRequests from './pages/AccessRequests';
 import Agreements from './pages/Agreements';
 import MySharedAccess from './pages/MySharedAccess';
 import SharingAnalytics from './pages/SharingAnalytics';
+
+// Pages - Milestone 3
+import MaintenanceRequests from './pages/MaintenanceRequests';
+import WorkOrders from './pages/WorkOrders';
+import WorkOrderDetail from './pages/WorkOrderDetail';
+import MaintenanceSchedules from './pages/MaintenanceSchedules';
+import MaintenanceOverview from './pages/MaintenanceOverview';
+import Calibration from './pages/Calibration';
+import MyTasks from './pages/MyTasks';
+import Technicians from './pages/Technicians';
+import MyCosts from './pages/MyCosts';
+import CostOverview from './pages/CostOverview';
+import Budgets from './pages/Budgets';
+import Invoices from './pages/Invoices';
+import InvoiceDetail from './pages/InvoiceDetail';
+import NotificationCenter from './pages/NotificationCenter';
+import NotificationPreferences from './pages/NotificationPreferences';
+import ResearcherDashboard from './pages/ResearcherDashboard';
+import ManagerDashboard from './pages/ManagerDashboard';
+import InstitutionDashboard from './pages/InstitutionDashboard';
+import Reports from './pages/Reports';
 
 export default function App() {
   return (
@@ -41,7 +62,7 @@ export default function App() {
               <Route path="/register" element={<Register />} />
               <Route path="/forgot-password" element={<ForgotPassword />} />
 
-              {/* Authenticated Routes */}
+              {/* Authenticated Routes - General User */}
               <Route
                 path="/profile"
                 element={
@@ -90,8 +111,236 @@ export default function App() {
                   </ProtectedRoute>
                 }
               />
+              <Route
+                path="/my-costs"
+                element={
+                  <ProtectedRoute>
+                    <MyCosts />
+                  </ProtectedRoute>
+                }
+              />
 
-              {/* Role-Protected Routes for Lab Management */}
+              {/* Notifications */}
+              <Route
+                path="/notifications"
+                element={
+                  <ProtectedRoute>
+                    <NotificationCenter />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/notifications/preferences"
+                element={
+                  <ProtectedRoute>
+                    <NotificationPreferences />
+                  </ProtectedRoute>
+                }
+              />
+
+              {/* Maintenance Management Routes */}
+              <Route
+                path="/maintenance/requests"
+                element={
+                  <ProtectedRoute>
+                    <MaintenanceRequests />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/work-orders"
+                element={
+                  <ProtectedRoute>
+                    <WorkOrders />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/work-orders/:id"
+                element={
+                  <ProtectedRoute>
+                    <WorkOrderDetail />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/maintenance/schedules"
+                element={
+                  <RoleGuard
+                    allowedRoles={[
+                      'ROLE_LAB_MANAGER',
+                      'ROLE_INSTITUTION_ADMIN',
+                      'ROLE_SYSTEM_ADMIN',
+                    ]}
+                  >
+                    <MaintenanceSchedules />
+                  </RoleGuard>
+                }
+              />
+              <Route
+                path="/maintenance/overview"
+                element={
+                  <RoleGuard
+                    allowedRoles={[
+                      'ROLE_LAB_MANAGER',
+                      'ROLE_DEPARTMENT_HEAD',
+                      'ROLE_INSTITUTION_ADMIN',
+                      'ROLE_SYSTEM_ADMIN',
+                    ]}
+                  >
+                    <MaintenanceOverview />
+                  </RoleGuard>
+                }
+              />
+
+              {/* Calibration & Technician Workbench */}
+              <Route
+                path="/calibration"
+                element={
+                  <ProtectedRoute>
+                    <Calibration />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/my-tasks"
+                element={
+                  <RoleGuard
+                    allowedRoles={[
+                      'ROLE_LAB_TECHNICIAN',
+                      'ROLE_LAB_MANAGER',
+                      'ROLE_SYSTEM_ADMIN',
+                    ]}
+                  >
+                    <MyTasks />
+                  </RoleGuard>
+                }
+              />
+              <Route
+                path="/technicians"
+                element={
+                  <RoleGuard
+                    allowedRoles={[
+                      'ROLE_LAB_MANAGER',
+                      'ROLE_INSTITUTION_ADMIN',
+                      'ROLE_SYSTEM_ADMIN',
+                    ]}
+                  >
+                    <Technicians />
+                  </RoleGuard>
+                }
+              />
+
+              {/* Financial & Billing Routes */}
+              <Route
+                path="/billing/costs"
+                element={
+                  <RoleGuard
+                    allowedRoles={[
+                      'ROLE_LAB_MANAGER',
+                      'ROLE_DEPARTMENT_HEAD',
+                      'ROLE_INSTITUTION_ADMIN',
+                      'ROLE_SYSTEM_ADMIN',
+                    ]}
+                  >
+                    <CostOverview />
+                  </RoleGuard>
+                }
+              />
+              <Route
+                path="/billing/budgets"
+                element={
+                  <RoleGuard
+                    allowedRoles={[
+                      'ROLE_LAB_MANAGER',
+                      'ROLE_DEPARTMENT_HEAD',
+                      'ROLE_INSTITUTION_ADMIN',
+                      'ROLE_SYSTEM_ADMIN',
+                    ]}
+                  >
+                    <Budgets />
+                  </RoleGuard>
+                }
+              />
+              <Route
+                path="/billing/invoices"
+                element={
+                  <RoleGuard
+                    allowedRoles={[
+                      'ROLE_LAB_MANAGER',
+                      'ROLE_DEPARTMENT_HEAD',
+                      'ROLE_INSTITUTION_ADMIN',
+                      'ROLE_SYSTEM_ADMIN',
+                    ]}
+                  >
+                    <Invoices />
+                  </RoleGuard>
+                }
+              />
+              <Route
+                path="/billing/invoices/:id"
+                element={
+                  <ProtectedRoute>
+                    <InvoiceDetail />
+                  </ProtectedRoute>
+                }
+              />
+
+              {/* Dashboards */}
+              <Route
+                path="/dashboard/researcher"
+                element={
+                  <ProtectedRoute>
+                    <ResearcherDashboard />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/dashboard/manager"
+                element={
+                  <RoleGuard
+                    allowedRoles={[
+                      'ROLE_LAB_MANAGER',
+                      'ROLE_INSTITUTION_ADMIN',
+                      'ROLE_SYSTEM_ADMIN',
+                    ]}
+                  >
+                    <ManagerDashboard />
+                  </RoleGuard>
+                }
+              />
+              <Route
+                path="/dashboard/institution"
+                element={
+                  <RoleGuard
+                    allowedRoles={[
+                      'ROLE_INSTITUTION_ADMIN',
+                      'ROLE_SYSTEM_ADMIN',
+                    ]}
+                  >
+                    <InstitutionDashboard />
+                  </RoleGuard>
+                }
+              />
+
+              {/* Reports */}
+              <Route
+                path="/reports"
+                element={
+                  <RoleGuard
+                    allowedRoles={[
+                      'ROLE_LAB_MANAGER',
+                      'ROLE_DEPARTMENT_HEAD',
+                      'ROLE_INSTITUTION_ADMIN',
+                      'ROLE_SYSTEM_ADMIN',
+                    ]}
+                  >
+                    <Reports />
+                  </RoleGuard>
+                }
+              />
+
+              {/* Role-Protected Routes for Lab Management (Milestone 1 & 2) */}
               <Route
                 path="/pending-approvals"
                 element={

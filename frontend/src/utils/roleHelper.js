@@ -79,3 +79,19 @@ export function canManageEquipment(user) {
 export function canRequestSharedAccess(user) {
   return canBookEquipment(user) && Boolean(user?.institution?.id || user?.institutionId);
 }
+
+export function canManageMaintenance(user) {
+  return isLabManager(user) || isInstitutionAdmin(user) || isSystemAdmin(user);
+}
+
+export function canViewTechnicianTasks(user) {
+  return isLabTechnician(user);
+}
+
+export function canManageBilling(user) {
+  return isLabManager(user) || isInstitutionAdmin(user) || isDepartmentHead(user) || isSystemAdmin(user);
+}
+
+export function canViewReports(user) {
+  return isLabManager(user) || isInstitutionAdmin(user) || isDepartmentHead(user) || isSystemAdmin(user);
+}

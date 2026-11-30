@@ -73,6 +73,8 @@ public class SecurityConfig {
                 .requestMatchers("/api/institutions/**").permitAll()
                 // Public equipment catalog reading
                 .requestMatchers(HttpMethod.GET, "/api/equipment/**").permitAll()
+                // Cloud health monitoring & readiness probes
+                .requestMatchers("/actuator/health", "/actuator/info").permitAll()
                 // Real-time WebSocket connection handshake endpoints
                 .requestMatchers("/ws-lab/**", "/ws-lab-direct/**").permitAll()
                 // Local development H2 console

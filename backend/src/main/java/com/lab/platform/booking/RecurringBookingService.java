@@ -109,7 +109,7 @@ public class RecurringBookingService {
     public List<Booking> createRecurring(RecurringBookingRequest request, UserPrincipal caller) {
         validateRequest(request, caller);
 
-        Equipment equipment = equipmentRepository.findById(request.getEquipmentId())
+        Equipment equipment = equipmentRepository.findByIdWithPessimisticLock(request.getEquipmentId())
                 .orElseThrow(() -> new ResourceNotFoundException("Equipment not found with id: " + request.getEquipmentId()));
 
         User user = userRepository.findById(caller.getId())

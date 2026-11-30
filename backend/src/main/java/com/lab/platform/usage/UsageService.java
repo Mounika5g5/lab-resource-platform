@@ -40,6 +40,7 @@ public class UsageService {
     private final EquipmentStatusPublisher statusPublisher;
     private final ApplicationEventPublisher eventPublisher;
     private final com.lab.platform.sharing.SharingAgreementRepository agreementRepository;
+    private final com.lab.platform.billing.BillingService billingService;
 
     public UsageService(UsageLogRepository usageLogRepository,
                         BookingRepository bookingRepository,
@@ -48,7 +49,8 @@ public class UsageService {
                         UserRepository userRepository,
                         EquipmentStatusPublisher statusPublisher,
                         ApplicationEventPublisher eventPublisher,
-                        com.lab.platform.sharing.SharingAgreementRepository agreementRepository) {
+                        com.lab.platform.sharing.SharingAgreementRepository agreementRepository,
+                        @org.springframework.context.annotation.Lazy com.lab.platform.billing.BillingService billingService) {
         this.usageLogRepository = usageLogRepository;
         this.bookingRepository = bookingRepository;
         this.equipmentRepository = equipmentRepository;
@@ -57,6 +59,7 @@ public class UsageService {
         this.statusPublisher = statusPublisher;
         this.eventPublisher = eventPublisher;
         this.agreementRepository = agreementRepository;
+        this.billingService = billingService;
     }
 
     /**
@@ -111,8 +114,8 @@ public class UsageService {
         logger.info("Session started: User {} checked in to Equipment '{}' (Booking ID: {})",
                 caller.getUsername(), equipment.getName(), bookingId);
 
-        // 4. Broadcast real-time status update via WebSocket
-        statusPublisher.publishStatusUpdate(new EquipmentStatusUpdateMessage(
+        // 4. Broadcast real-time status update via WebSocket (strictly after transaction commits)
+        statusPublisher.publishAfterCommit(new EquipmentStatusUpdateMessage(
                 equipment.getId(),
                 equipment.getName(),
                 equipment.getAssetTag(),
@@ -168,6 +171,12 @@ public class UsageService {
             usageLogRepository.save(log);
         }
 
+        // Milestone 3: Automatically record usage charge & update department budget
+        long billedMinutes = (log != null && log.getActualStartTime() != null)
+                ? log.calculateDurationMinutes(now)
+                : Math.max(1, Duration.between(booking.getStartTime(), now).toMinutes());
+        billingService.recordUsageCharge(savedBooking, billedMinutes);
+
         // 3. Synchronize equipment: return to AVAILABLE only if currently BOOKED
         // Do not overwrite UNDER_MAINTENANCE or OUT_OF_SERVICE
         Equipment currentEq = equipmentRepository.findById(equipment.getId()).orElse(equipment);
@@ -188,8 +197,8 @@ public class UsageService {
         logger.info("Session concluded: User {} checked out of Equipment '{}' (Booking ID: {})",
                 caller.getUsername(), equipment.getName(), bookingId);
 
-        // 5. Broadcast real-time status update via WebSocket
-        statusPublisher.publishStatusUpdate(new EquipmentStatusUpdateMessage(
+        // 5. Broadcast real-time status update via WebSocket (strictly after transaction commits)
+        statusPublisher.publishAfterCommit(new EquipmentStatusUpdateMessage(
                 equipment.getId(),
                 equipment.getName(),
                 equipment.getAssetTag(),
@@ -235,7 +244,7 @@ public class UsageService {
                     "NO_SHOW"
             ));
 
-            statusPublisher.publishStatusUpdate(new EquipmentStatusUpdateMessage(
+            statusPublisher.publishAfterCommit(new EquipmentStatusUpdateMessage(
                     equipment.getId(),
                     equipment.getName(),
                     equipment.getAssetTag(),
@@ -274,12 +283,18 @@ public class UsageService {
                 usageLogRepository.save(log);
             }
 
+            // Milestone 3: Automatically record usage charge & update department budget
+            long billedMinutes = (log != null && log.getActualStartTime() != null)
+                    ? log.calculateDurationMinutes(booking.getEndTime())
+                    : Math.max(1, Duration.between(booking.getStartTime(), booking.getEndTime()).toMinutes());
+            billingService.recordUsageCharge(booking, billedMinutes);
+
             Equipment currentEq = equipmentRepository.findById(equipment.getId()).orElse(equipment);
             if (currentEq.getStatus() == EquipmentStatus.BOOKED) {
                 equipmentService.updateEquipmentStatusInternal(equipment.getId(), EquipmentStatus.AVAILABLE, true);
             }
 
-            statusPublisher.publishStatusUpdate(new EquipmentStatusUpdateMessage(
+            statusPublisher.publishAfterCommit(new EquipmentStatusUpdateMessage(
                     equipment.getId(),
                     equipment.getName(),
                     equipment.getAssetTag(),

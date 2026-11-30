@@ -1,6 +1,8 @@
 package com.lab.platform.equipment;
 
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -10,6 +12,10 @@ import java.util.Optional;
 
 @Repository
 public interface EquipmentRepository extends JpaRepository<Equipment, Long> {
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT e FROM Equipment e WHERE e.id = :id")
+    Optional<Equipment> findByIdWithPessimisticLock(@Param("id") Long id);
 
     boolean existsByAssetTag(String assetTag);
 
@@ -42,6 +48,8 @@ public interface EquipmentRepository extends JpaRepository<Equipment, Long> {
     List<String> findDistinctCategories();
 
     List<Equipment> findByInstitutionId(Long institutionId);
+
+    List<Equipment> findByStatus(EquipmentStatus status);
 
     List<Equipment> findByDepartmentId(Long departmentId);
 

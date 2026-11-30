@@ -9,12 +9,15 @@ export function connectEquipmentStatusWebSocket({ onMessage, onConnect, onDiscon
   const isSecure = typeof window !== 'undefined' && window.location.protocol === 'https:';
   const wsProtocol = isSecure ? 'wss:' : 'ws:';
   const host = typeof window !== 'undefined' ? window.location.host : 'localhost:5173';
-  const directWsUrl = `${wsProtocol}//${host}/ws-lab-direct`;
+  const directWsUrl = import.meta.env.VITE_WS_URL || `${wsProtocol}//${host}/ws-lab-direct`;
+  const sockJsFallbackUrl = import.meta.env.VITE_API_URL
+    ? `${import.meta.env.VITE_API_URL.replace(/\/api\/?$/, '')}/ws-lab`
+    : '/ws-lab';
 
   const client = new Client({
     brokerURL: directWsUrl,
     // SockJS fallback factory if native WebSocket is unavailable
-    webSocketFactory: () => new SockJS('/ws-lab'),
+    webSocketFactory: () => new SockJS(sockJsFallbackUrl),
     reconnectDelay: 4000,
     heartbeatIncoming: 10000,
     heartbeatOutgoing: 10000,

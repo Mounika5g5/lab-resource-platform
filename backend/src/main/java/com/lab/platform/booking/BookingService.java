@@ -30,15 +30,18 @@ public class BookingService {
     private final EquipmentRepository equipmentRepository;
     private final UserRepository userRepository;
     private final com.lab.platform.sharing.SharingService sharingService;
+    private final com.lab.platform.usage.EquipmentStatusPublisher statusPublisher;
 
     public BookingService(BookingRepository bookingRepository,
                           EquipmentRepository equipmentRepository,
                           UserRepository userRepository,
-                          com.lab.platform.sharing.SharingService sharingService) {
+                          com.lab.platform.sharing.SharingService sharingService,
+                          com.lab.platform.usage.EquipmentStatusPublisher statusPublisher) {
         this.bookingRepository = bookingRepository;
         this.equipmentRepository = equipmentRepository;
         this.userRepository = userRepository;
         this.sharingService = sharingService;
+        this.statusPublisher = statusPublisher;
     }
 
     @Transactional
@@ -65,7 +68,7 @@ public class BookingService {
             throw new BadRequestException("Only Researchers/Students, Department Heads, and System Admins are permitted to book equipment.");
         }
 
-        Equipment equipment = equipmentRepository.findById(request.getEquipmentId())
+        Equipment equipment = equipmentRepository.findByIdWithPessimisticLock(request.getEquipmentId())
                 .orElseThrow(() -> new ResourceNotFoundException("Equipment not found with id: " + request.getEquipmentId()));
 
         // 3. Check equipment operational status
@@ -129,6 +132,17 @@ public class BookingService {
         Booking saved = bookingRepository.save(booking);
         logger.info("Booking request created: ID {} for Equipment '{}' by User '{}' ({})",
                 saved.getId(), equipment.getName(), user.getFullName(), user.getEmail());
+
+        statusPublisher.publishAfterCommit(new com.lab.platform.usage.EquipmentStatusUpdateMessage(
+                equipment.getId(),
+                equipment.getName(),
+                equipment.getAssetTag(),
+                equipment.getStatus().name(),
+                false,
+                saved.getStartTime(),
+                saved.getEndTime(),
+                "BOOKING_CREATED"
+        ));
 
         return saved;
     }
@@ -217,6 +231,17 @@ public class BookingService {
         booking.setStatus(BookingStatus.CANCELLED);
         booking.setCancellationReason(reason != null && !reason.trim().isEmpty() ? reason.trim() : "Cancelled by user");
         Booking updated = bookingRepository.save(booking);
+
+        statusPublisher.publishAfterCommit(new com.lab.platform.usage.EquipmentStatusUpdateMessage(
+                booking.getEquipment().getId(),
+                booking.getEquipment().getName(),
+                booking.getEquipment().getAssetTag(),
+                booking.getEquipment().getStatus().name(),
+                false,
+                null,
+                null,
+                "BOOKING_CANCELLED"
+        ));
 
         logger.info("Booking ID {} CANCELLED by {}", bookingId, currentUser.getEmail());
         return updated;

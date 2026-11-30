@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 const api = axios.create({
-  baseURL: '/api',
+  baseURL: import.meta.env.VITE_API_URL || '/api',
   headers: {
     'Content-Type': 'application/json',
   },
@@ -32,7 +32,16 @@ api.interceptors.response.use(
           // localStorage.removeItem('user');
         }
       }
-      const message = error.response.data?.message || 'An unexpected error occurred.';
+      let message = error.response.data?.message;
+      if (!message && error.response.data?.errors) {
+        if (typeof error.response.data.errors === 'object') {
+          message = Object.values(error.response.data.errors).join(', ');
+        }
+      }
+      if (!message) {
+        message = error.response.data?.error ||
+                  (typeof error.response.data === 'string' ? error.response.data : 'An unexpected error occurred.');
+      }
       return Promise.reject(new Error(message));
     }
     return Promise.reject(new Error('Network error. Backend server may be offline.'));

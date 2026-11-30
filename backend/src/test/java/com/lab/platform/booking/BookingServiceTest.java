@@ -38,6 +38,9 @@ class BookingServiceTest {
     @Mock
     private com.lab.platform.sharing.SharingService sharingService;
 
+    @Mock
+    private com.lab.platform.usage.EquipmentStatusPublisher statusPublisher;
+
     @InjectMocks
     private BookingService bookingService;
 
@@ -73,7 +76,7 @@ class BookingServiceTest {
         request.setPurpose("Sample analysis");
 
         when(userRepository.findByEmail("researcher@lab.edu")).thenReturn(Optional.of(researcher));
-        when(equipmentRepository.findById(100L)).thenReturn(Optional.of(equipment));
+        when(equipmentRepository.findByIdWithPessimisticLock(100L)).thenReturn(Optional.of(equipment));
         // No overlapping bookings found
         when(bookingRepository.countOverlappingBookings(eq(100L), eq(futureStart), eq(futureEnd), anyCollection(), isNull()))
                 .thenReturn(0L);
@@ -102,7 +105,7 @@ class BookingServiceTest {
         request.setPurpose("Conflicting reservation");
 
         when(userRepository.findByEmail("researcher@lab.edu")).thenReturn(Optional.of(researcher));
-        when(equipmentRepository.findById(100L)).thenReturn(Optional.of(equipment));
+        when(equipmentRepository.findByIdWithPessimisticLock(100L)).thenReturn(Optional.of(equipment));
         // Overlap found!
         when(bookingRepository.countOverlappingBookings(eq(100L), eq(futureStart), eq(futureEnd), anyCollection(), isNull()))
                 .thenReturn(1L);
@@ -126,7 +129,7 @@ class BookingServiceTest {
         request.setPurpose("Analysis");
 
         when(userRepository.findByEmail("researcher@lab.edu")).thenReturn(Optional.of(researcher));
-        when(equipmentRepository.findById(100L)).thenReturn(Optional.of(equipment));
+        when(equipmentRepository.findByIdWithPessimisticLock(100L)).thenReturn(Optional.of(equipment));
 
         assertThrows(BadRequestException.class, () -> {
             bookingService.createBooking(request, "researcher@lab.edu");
