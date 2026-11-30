@@ -2,7 +2,40 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/client';
-import { User, Mail, Lock, Phone, Building, Layers, AlertCircle, ArrowRight, Plus, X } from 'lucide-react';
+import { User, Mail, Lock, Phone, Building, Layers, AlertCircle, ArrowRight, Plus, X, Shield } from 'lucide-react';
+
+const ROLES = [
+  {
+    value: 'RESEARCHER_STUDENT',
+    label: 'Student / Researcher',
+    badge: 'Standard Access',
+    description: 'Equipment reservation, recurring bookings, and waitlist management.',
+  },
+  {
+    value: 'LAB_TECHNICIAN',
+    label: 'Lab Technician',
+    badge: 'Maintenance',
+    description: 'Equipment status management, service logs, calibration, and work orders.',
+  },
+  {
+    value: 'LAB_MANAGER',
+    label: 'Lab Manager',
+    badge: 'Operations & Approver',
+    description: 'Primary booking approval, live tracking, operating hours, and institutional analytics.',
+  },
+  {
+    value: 'DEPARTMENT_HEAD',
+    label: 'Department Head',
+    badge: 'Academic Leadership',
+    description: 'Departmental budget oversight, utilization analytics, and booking privileges.',
+  },
+  {
+    value: 'INSTITUTION_ADMIN',
+    label: 'Institution Administrator',
+    badge: 'Campus Admin',
+    description: 'Campus facility management, staff oversight, and backup booking approvals.',
+  },
+];
 
 export default function Register() {
   const [formData, setFormData] = useState({
@@ -12,6 +45,7 @@ export default function Register() {
     phoneNumber: '',
     institutionId: '',
     departmentId: '',
+    role: 'RESEARCHER_STUDENT',
   });
 
   const [institutions, setInstitutions] = useState([]);
@@ -87,6 +121,12 @@ export default function Register() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+
+    if (formData.role === 'DEPARTMENT_HEAD' && !formData.departmentId) {
+      setError('Department Head registration requires selecting a Department.');
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -97,6 +137,7 @@ export default function Register() {
         phoneNumber: formData.phoneNumber,
         institutionId: formData.institutionId ? Number(formData.institutionId) : null,
         departmentId: formData.departmentId ? Number(formData.departmentId) : null,
+        role: formData.role,
       });
       navigate('/', { replace: true });
     } catch (err) {
@@ -129,11 +170,34 @@ export default function Register() {
             </div>
           )}
 
-          <div className="mb-6 p-3 bg-teal-50 border border-teal-200 rounded-lg text-xs text-teal-800">
-            <strong>Student &amp; Researcher Registration:</strong> New accounts are automatically registered as <strong>Researcher / Student</strong> with full equipment booking, recurring reservation, and waitlist privileges.
+          <div className="mb-6 p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700">
+            <span className="font-semibold text-slate-900">Enterprise Role Access:</span> Select your institutional role below. System Administrator privileges are pre-configured securely and cannot be registered publicly.
           </div>
 
           <form className="space-y-4" onSubmit={handleSubmit}>
+            <div>
+              <label className="block text-sm font-medium text-slate-700">Select Role</label>
+              <div className="mt-1 relative rounded-md shadow-sm">
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                  <Shield className="h-5 w-5" />
+                </div>
+                <select
+                  value={formData.role}
+                  onChange={(e) => setFormData({ ...formData, role: e.target.value })}
+                  className="block w-full pl-10 pr-3 py-2 border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600 sm:text-sm font-medium"
+                >
+                  {ROLES.map((r) => (
+                    <option key={r.value} value={r.value}>
+                      {r.label} — {r.badge}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <p className="mt-1.5 text-xs text-slate-500">
+                {ROLES.find((r) => r.value === formData.role)?.description}
+              </p>
+            </div>
+
             <div>
               <label className="block text-sm font-medium text-slate-700">Full Name</label>
               <div className="mt-1 relative rounded-md shadow-sm">
@@ -252,6 +316,11 @@ export default function Register() {
                     ))}
                   </select>
                 </div>
+                {formData.role === 'DEPARTMENT_HEAD' && (
+                  <p className="mt-1 text-xs text-amber-600 font-medium">
+                    * Required for Department Head role
+                  </p>
+                )}
               </div>
             </div>
 

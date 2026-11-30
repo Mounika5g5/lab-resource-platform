@@ -72,10 +72,8 @@ public class AuthService {
         // Default public registration role is RESEARCHER_STUDENT
         Role assignedRole = (request.getRole() != null) ? request.getRole() : Role.RESEARCHER_STUDENT;
 
-        // If someone attempts Department Head registration through normal endpoint,
-        // redirect them to the Department Head registration workflow
-        if (assignedRole == Role.DEPARTMENT_HEAD) {
-            throw new BadRequestException("Department Head registration must include department details via /api/auth/register-department-head.");
+        if (assignedRole == Role.DEPARTMENT_HEAD && department == null) {
+            throw new BadRequestException("Department Head registration requires selecting a valid Department.");
         }
 
         User user = new User();

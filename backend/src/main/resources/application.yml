@@ -59,8 +59,9 @@ app:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173}
   timezone: ${PLATFORM_TIMEZONE:UTC}
   system-admin:
-    email: ${SYSTEM_ADMIN_EMAIL:admin@labplatform.local}
+    email: ${SYSTEM_ADMIN_EMAIL:admin@lab.edu}
     password: ${SYSTEM_ADMIN_PASSWORD:Admin@123456}
+  seed-sample-users: ${SEED_SAMPLE_USERS:false}
   waitlist:
     offer-duration-minutes: ${WAITLIST_OFFER_DURATION_MINUTES:60}
   demand:
