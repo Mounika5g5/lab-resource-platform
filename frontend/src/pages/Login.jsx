@@ -166,6 +166,37 @@ export default function Login() {
               </button>
             </div>
           </div>
+          {/* Quick Demo Credentials for Mentors & Evaluators */}
+          <div className="mt-6 pt-5 border-t border-slate-100">
+            <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3 text-xs text-slate-600">
+              <div className="flex items-center justify-between font-semibold text-slate-800 mb-1.5">
+                <span className="flex items-center gap-1.5">
+                  <span className="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
+                  System Administrator Access
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEmail('admin@lab.edu');
+                    setPassword('Admin@123456');
+                  }}
+                  className="text-teal-700 hover:text-teal-800 font-bold underline cursor-pointer"
+                >
+                  Quick Fill
+                </button>
+              </div>
+              <div className="flex justify-between text-slate-500 font-mono text-[11px]">
+                <span>admin@lab.edu</span>
+                <span>Admin@123456</span>
+              </div>
+              <p className="mt-2 text-[11px] text-slate-500 border-t border-slate-200/60 pt-1.5">
+                To test Student, Manager, or Technician workflows, create a free account in 10s via{' '}
+                <Link to="/register" className="text-teal-700 underline font-medium">
+                  Register
+                </Link>.
+              </p>
+            </div>
+          </div>
         </div>
       </div>
 
