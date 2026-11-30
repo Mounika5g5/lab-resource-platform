@@ -63,9 +63,11 @@ export default function MaintenanceRequests() {
       const res = (activeTab === 'queue' && isManager)
         ? await getMaintenanceQueue(params)
         : await getMyMaintenanceRequests(params);
-      setRequests(res.content || []);
+      const list = res?.content || res?.data || (Array.isArray(res) ? res : []);
+      setRequests(Array.isArray(list) ? list : []);
     } catch (err) {
       setError(err.message || 'Failed to load maintenance requests.');
+      setRequests([]);
     } finally {
       setLoading(false);
     }
@@ -74,18 +76,22 @@ export default function MaintenanceRequests() {
   const fetchEquipment = async () => {
     try {
       const res = await api.get('/equipment');
-      setEquipmentList(res || []);
+      const list = res?.data || res?.content || (Array.isArray(res) ? res : []);
+      setEquipmentList(Array.isArray(list) ? list : []);
     } catch (e) {
       console.error('Failed to load equipment list', e);
+      setEquipmentList([]);
     }
   };
 
   const fetchTechnicians = async () => {
     try {
       const res = await api.get('/technicians/workload');
-      setTechnicians(res || []);
+      const list = res?.data || res?.content || (Array.isArray(res) ? res : []);
+      setTechnicians(Array.isArray(list) ? list : []);
     } catch (e) {
       console.error('Failed to load technicians', e);
+      setTechnicians([]);
     }
   };
 
@@ -266,7 +272,7 @@ export default function MaintenanceRequests() {
         <div className="p-4 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-xs">
           {error}
         </div>
-      ) : requests.length === 0 ? (
+      ) : (!Array.isArray(requests) || requests.length === 0) ? (
         <div className="text-center py-16 bg-white border border-slate-200 rounded-2xl shadow-sm">
           <CheckCircle className="w-12 h-12 text-slate-300 mx-auto mb-3" />
           <h3 className="text-sm font-semibold text-slate-800">No maintenance requests found</h3>
@@ -276,7 +282,7 @@ export default function MaintenanceRequests() {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {requests.map((req) => (
+          {(Array.isArray(requests) ? requests : []).map((req) => (
             <div
               key={req.id}
               className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm hover:shadow-md transition flex flex-col justify-between"
@@ -370,7 +376,7 @@ export default function MaintenanceRequests() {
                   className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 bg-white text-slate-800 focus:outline-none focus:ring-1 focus:ring-teal-500"
                 >
                   <option value="">Select an instrument...</option>
-                  {equipmentList.map((eq) => (
+                  {(Array.isArray(equipmentList) ? equipmentList : []).map((eq) => (
                     <option key={eq.id} value={eq.id}>
                       {eq.name} ({eq.assetTag}) - {eq.locationRoom || 'Lab'}
                     </option>
@@ -456,7 +462,7 @@ export default function MaintenanceRequests() {
                   className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 bg-white text-slate-800 focus:outline-none focus:ring-1 focus:ring-teal-500"
                 >
                   <option value="">Leave unassigned (Open)</option>
-                  {technicians.map((t) => (
+                  {(Array.isArray(technicians) ? technicians : []).map((t) => (
                     <option key={t.technicianId} value={t.technicianId}>
                       {t.name} ({t.assignedCount} active tasks)
                     </option>

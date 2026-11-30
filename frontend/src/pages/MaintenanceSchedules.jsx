@@ -63,9 +63,11 @@ export default function MaintenanceSchedules() {
   const fetchEquipment = async () => {
     try {
       const res = await api.get('/equipment', { params: { size: 100 } });
-      setEquipmentList(res?.content || (Array.isArray(res) ? res : []));
+      const list = res?.data || res?.content || (Array.isArray(res) ? res : []);
+      setEquipmentList(Array.isArray(list) ? list : []);
     } catch (err) {
       console.error('Failed to load equipment list', err);
+      setEquipmentList([]);
     }
   };
 
@@ -316,9 +318,9 @@ export default function MaintenanceSchedules() {
                   className="w-full text-xs p-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500"
                 >
                   <option value="">-- Choose Equipment --</option>
-                  {equipmentList.map((eq) => (
+                  {(Array.isArray(equipmentList) ? equipmentList : []).map((eq) => (
                     <option key={eq.id} value={eq.id}>
-                      {eq.name} ({eq.code})
+                      {eq.name} ({eq.code || eq.assetTag})
                     </option>
                   ))}
                 </select>

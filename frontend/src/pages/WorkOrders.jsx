@@ -91,9 +91,11 @@ export default function WorkOrders() {
       if (priorityFilter) params.priority = priorityFilter;
 
       const res = await getWorkOrders(params);
-      setWorkOrders(res.content || []);
+      const list = res?.content || res?.data || (Array.isArray(res) ? res : []);
+      setWorkOrders(Array.isArray(list) ? list : []);
     } catch (err) {
       setError(err.message || 'Failed to load work orders.');
+      setWorkOrders([]);
     } finally {
       setLoading(false);
     }
@@ -102,18 +104,22 @@ export default function WorkOrders() {
   const fetchEquipment = async () => {
     try {
       const res = await api.get('/equipment');
-      setEquipmentList(res || []);
+      const list = res?.data || res?.content || (Array.isArray(res) ? res : []);
+      setEquipmentList(Array.isArray(list) ? list : []);
     } catch (e) {
       console.error(e);
+      setEquipmentList([]);
     }
   };
 
   const fetchTechnicians = async () => {
     try {
       const res = await api.get('/technicians/workload');
-      setTechnicians(res || []);
+      const list = res?.data || res?.content || (Array.isArray(res) ? res : []);
+      setTechnicians(Array.isArray(list) ? list : []);
     } catch (e) {
       console.error(e);
+      setTechnicians([]);
     }
   };
 
@@ -571,7 +577,7 @@ export default function WorkOrders() {
                   className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 bg-white text-slate-800 focus:outline-none focus:ring-1 focus:ring-teal-500"
                 >
                   <option value="">Select a technician...</option>
-                  {technicians.map((t) => (
+                  {(Array.isArray(technicians) ? technicians : []).map((t) => (
                     <option key={t.technicianId} value={t.technicianId}>
                       {t.name} ({t.departmentName}) • {t.assignedCount} Active Tasks
                     </option>
@@ -729,7 +735,7 @@ export default function WorkOrders() {
                   className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 bg-white text-slate-800 focus:outline-none focus:ring-1 focus:ring-teal-500"
                 >
                   <option value="">Select an instrument...</option>
-                  {equipmentList.map((eq) => (
+                  {(Array.isArray(equipmentList) ? equipmentList : []).map((eq) => (
                     <option key={eq.id} value={eq.id}>
                       {eq.name} ({eq.assetTag}) - {eq.locationRoom || 'Lab'}
                     </option>
@@ -774,7 +780,7 @@ export default function WorkOrders() {
                   className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 bg-white text-slate-800 focus:outline-none focus:ring-1 focus:ring-teal-500"
                 >
                   <option value="">Leave unassigned (Open)</option>
-                  {technicians.map((t) => (
+                  {(Array.isArray(technicians) ? technicians : []).map((t) => (
                     <option key={t.technicianId} value={t.technicianId}>
                       {t.name} ({t.assignedCount} active tasks)
                     </option>
