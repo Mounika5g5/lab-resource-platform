@@ -296,6 +296,14 @@ public class BillingService {
             dept = departmentRepository.findById(dto.getDepartmentId()).orElse(null);
         }
 
+        Institution invoiceInstitution = user.getInstitution();
+        if (invoiceInstitution == null && dept != null) {
+            invoiceInstitution = dept.getInstitution();
+        }
+        if (invoiceInstitution == null && !unbilled.isEmpty()) {
+            invoiceInstitution = unbilled.get(0).getInstitution();
+        }
+
         BigDecimal total = unbilled.stream()
                 .map(UsageCharge::getTotalCost)
                 .filter(Objects::nonNull)
@@ -303,7 +311,7 @@ public class BillingService {
 
         Invoice invoice = Invoice.builder()
                 .invoiceNumber(generateInvoiceNumber())
-                .institution(user.getInstitution())
+                .institution(invoiceInstitution)
                 .department(dept)
                 .periodStart(dto.getPeriodStart())
                 .periodEnd(dto.getPeriodEnd())

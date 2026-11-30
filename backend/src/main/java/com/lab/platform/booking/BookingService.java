@@ -261,4 +261,10 @@ public class BookingService {
                 bookingId, booking.getStartTime(), booking.getEndTime(), currentUserEmail);
         return updated;
     }
+
+    @Transactional(readOnly = true)
+    public Booking getBookingById(Long bookingId, String currentUserEmail) {
+        return bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new ResourceNotFoundException("Booking not found with id: " + bookingId));
+    }
 }

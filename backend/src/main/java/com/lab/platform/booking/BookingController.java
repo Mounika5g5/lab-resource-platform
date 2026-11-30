@@ -45,6 +45,14 @@ public class BookingController {
         return ResponseEntity.ok(ApiResponse.ok(bookings));
     }
 
+    @GetMapping("/{id}")
+    public ResponseEntity<ApiResponse<Booking>> getBookingById(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        Booking booking = bookingService.getBookingById(id, userDetails != null ? userDetails.getUsername() : null);
+        return ResponseEntity.ok(ApiResponse.ok(booking));
+    }
+
     @GetMapping("/equipment/{equipmentId}/calendar")
     public ResponseEntity<ApiResponse<List<BookingCalendarEvent>>> getEquipmentCalendarEvents(@PathVariable Long equipmentId) {
         List<BookingCalendarEvent> events = bookingService.getEquipmentCalendarEvents(equipmentId);

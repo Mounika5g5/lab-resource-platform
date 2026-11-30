@@ -87,9 +87,13 @@ export default function Calibration() {
       await recordCalibration({
         equipmentId: Number(formData.equipmentId),
         calibrationDate: formData.calibrationDate,
+        nextDueDate: formData.expirationDate,
         expirationDate: formData.expirationDate,
+        performedBy: formData.calibratedBy || user?.name || 'Authorized Technician',
         calibratedBy: formData.calibratedBy || user?.name || 'Authorized Technician',
+        notes: formData.certificateNotes,
         certificateNotes: formData.certificateNotes,
+        certificateUrl: certFile?.storedFileName || null,
         certificateDocumentPath: certFile?.storedFileName || null,
       });
 

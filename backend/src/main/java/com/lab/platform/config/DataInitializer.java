@@ -79,20 +79,19 @@ public class DataInitializer implements CommandLineRunner {
             logger.info("Bootstrap: Initial sample institutions and departments seeded successfully.");
         }
 
-        // 2. Provision System Administrator
-        if (userRepository.countByRole(Role.SYSTEM_ADMIN) == 0) {
-            String email = systemAdminEmail.toLowerCase().trim();
-            User admin = userRepository.findByEmail(email).orElse(new User());
+        // 2. Provision / Synchronize System Administrator
+        String email = systemAdminEmail.toLowerCase().trim();
+        User admin = userRepository.findByEmail(email).orElse(null);
+        if (admin == null) {
+            admin = new User();
             admin.setEmail(email);
-            admin.setPasswordHash(passwordEncoder.encode(systemAdminPassword));
             admin.setFullName("Platform System Administrator");
-            admin.setRole(Role.SYSTEM_ADMIN);
-            admin.setActive(true);
-            userRepository.save(admin);
-            logger.info("Bootstrap: Initial System Administrator provisioned successfully with email: {}", email);
-        } else {
-            logger.info("System Administrator exists. Startup check complete.");
         }
+        admin.setPasswordHash(passwordEncoder.encode(systemAdminPassword));
+        admin.setRole(Role.SYSTEM_ADMIN);
+        admin.setActive(true);
+        userRepository.save(admin);
+        logger.info("Bootstrap: System Administrator credentials synchronized: email={}", email);
 
         // 3. Provision Sample Role Accounts (Optional, disabled by default: only seed if app.seed-sample-users=true)
         if (seedSampleUsers) {
