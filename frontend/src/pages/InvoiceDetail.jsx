@@ -21,7 +21,7 @@ import {
   downloadInvoicePdf,
 } from '../api/billingApi';
 import { useAuth } from '../context/AuthContext';
-import { canManageBilling } from '../utils/roleHelper';
+import { canManageBilling, canGenerateInvoices } from '../utils/roleHelper';
 
 export default function InvoiceDetail() {
   const { id } = useParams();
@@ -208,7 +208,7 @@ export default function InvoiceDetail() {
 
           {isBillingAdmin && (
             <>
-              {invoice.status === 'DRAFT' && (
+              {invoice.status === 'DRAFT' && canGenerateInvoices(user) && (
                 <button
                   onClick={handleIssue}
                   disabled={actionLoading}
@@ -228,7 +228,7 @@ export default function InvoiceDetail() {
                 </button>
               )}
 
-              {invoice.status !== 'PAID' && invoice.status !== 'CANCELLED' && (
+              {invoice.status !== 'PAID' && invoice.status !== 'CANCELLED' && canGenerateInvoices(user) && (
                 <button
                   onClick={handleCancel}
                   disabled={actionLoading}

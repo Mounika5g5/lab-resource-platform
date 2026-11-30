@@ -8,6 +8,7 @@ import java.time.LocalDate;
 @Data
 public class GenerateInvoiceDto {
     private Long departmentId;
+    private Long equipmentId;
 
     @NotNull(message = "Period start date is required")
     private LocalDate periodStart;

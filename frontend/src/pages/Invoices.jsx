@@ -16,12 +16,13 @@ import {
 import { getInvoices, generateDraftInvoice } from '../api/billingApi';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
-import { canManageBilling } from '../utils/roleHelper';
+import { canManageBilling, canGenerateInvoices } from '../utils/roleHelper';
 
 export default function Invoices() {
   const { user } = useAuth();
   const [invoices, setInvoices] = useState([]);
   const [departments, setDepartments] = useState([]);
+  const [equipmentList, setEquipmentList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -33,6 +34,7 @@ export default function Invoices() {
   const [generating, setGenerating] = useState(false);
   const [generateForm, setGenerateForm] = useState({
     departmentId: '',
+    equipmentId: '',
     periodStart: '',
     periodEnd: '',
     dueDate: '',
@@ -41,6 +43,7 @@ export default function Invoices() {
   useEffect(() => {
     fetchInvoices();
     fetchDepartments();
+    fetchEquipment();
   }, [statusFilter]);
 
   const fetchInvoices = async () => {
@@ -67,6 +70,17 @@ export default function Invoices() {
     }
   };
 
+  const fetchEquipment = async () => {
+    try {
+      const res = await api.get('/equipment');
+      const list = res?.data || res?.content || (Array.isArray(res) ? res : []);
+      setEquipmentList(Array.isArray(list) ? list : []);
+    } catch (err) {
+      console.error('Failed to load equipment list', err);
+      setEquipmentList([]);
+    }
+  };
+
   const handleGenerateDraft = async (e) => {
     e.preventDefault();
     if (!generateForm.departmentId || !generateForm.periodStart || !generateForm.periodEnd) return;
@@ -75,6 +89,7 @@ export default function Invoices() {
       setGenerating(true);
       await generateDraftInvoice({
         departmentId: Number(generateForm.departmentId),
+        equipmentId: generateForm.equipmentId ? Number(generateForm.equipmentId) : null,
         periodStart: generateForm.periodStart,
         periodEnd: generateForm.periodEnd,
         dueDate: generateForm.dueDate || null,
@@ -83,6 +98,7 @@ export default function Invoices() {
       setShowGenerateModal(false);
       setGenerateForm({
         departmentId: '',
+        equipmentId: '',
         periodStart: '',
         periodEnd: '',
         dueDate: '',
@@ -149,7 +165,7 @@ export default function Invoices() {
           </p>
         </div>
 
-        {isBillingAdmin && (
+        {canGenerateInvoices(user) && (
           <button
             onClick={() => setShowGenerateModal(true)}
             className="px-4 py-2.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold shadow-sm transition flex items-center gap-2 self-start"
@@ -274,6 +290,27 @@ export default function Invoices() {
                     </option>
                   ))}
                 </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Equipment / Instrument (Optional)
+                </label>
+                <select
+                  value={generateForm.equipmentId}
+                  onChange={(e) => setGenerateForm({ ...generateForm, equipmentId: e.target.value })}
+                  className="w-full text-xs p-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                >
+                  <option value="">-- All Equipment --</option>
+                  {(Array.isArray(equipmentList) ? equipmentList : []).map((eq) => (
+                    <option key={eq.id} value={eq.id}>
+                      {eq.name} ({eq.assetTag || eq.code || 'ID #' + eq.id})
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[10px] text-slate-400 mt-1">
+                  Leave as "All Equipment" to aggregate all instruments, or choose a specific instrument.
+                </p>
               </div>
 
               <div className="grid grid-cols-2 gap-4">

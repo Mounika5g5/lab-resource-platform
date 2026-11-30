@@ -563,17 +563,7 @@ export default function EquipmentDetail() {
                         <span>Join Slot Waitlist</span>
                       </button>
                     </>
-                  ) : (
-                    <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-left text-xs text-amber-900 space-y-1">
-                      <p className="font-semibold flex items-center">
-                        <Info className="w-3.5 h-3.5 mr-1 text-amber-700 flex-shrink-0" />
-                        Staff / Administrative Role
-                      </p>
-                      <p className="text-slate-600">
-                        You are logged in as <span className="font-semibold text-slate-800">{normalizeRole(user?.role).replace('_', ' ')}</span>. Equipment reservations &amp; waitlists are reserved for <strong>Researcher/Student</strong> and <strong>Department Head</strong> accounts.
-                      </p>
-                    </div>
-                  )}
+                  ) : null}
 
                   {equipment.sharableInterInstitution && canManageThisSharing && (
                     <button

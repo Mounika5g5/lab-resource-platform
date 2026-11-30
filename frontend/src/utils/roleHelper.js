@@ -92,6 +92,14 @@ export function canManageBilling(user) {
   return isLabManager(user) || isInstitutionAdmin(user) || isDepartmentHead(user) || isSystemAdmin(user);
 }
 
+export function canGenerateInvoices(user) {
+  return isLabManager(user) || isInstitutionAdmin(user) || isSystemAdmin(user);
+}
+
+export function canViewOperations(user) {
+  return isLabTechnician(user) || isLabManager(user) || isInstitutionAdmin(user) || isSystemAdmin(user);
+}
+
 export function canViewReports(user) {
   return isLabManager(user) || isInstitutionAdmin(user) || isDepartmentHead(user) || isSystemAdmin(user);
 }

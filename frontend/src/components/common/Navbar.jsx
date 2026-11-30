@@ -10,10 +10,13 @@ import {
   canViewTechnicianTasks,
   canManageBilling,
   canViewReports,
+  canViewOperations,
   isResearcherStudent,
   isLabManager,
   isInstitutionAdmin,
   isSystemAdmin,
+  isDepartmentHead,
+  isLabTechnician,
   normalizeRole,
 } from '../../utils/roleHelper';
 import {
@@ -212,8 +215,23 @@ export default function Navbar() {
                 </>
               )}
 
+              {/* Booking Approvals */}
+              {isAuthenticated && canApproveBookings(user) && (
+                <Link
+                  to="/pending-approvals"
+                  className={`flex items-center space-x-1 px-3 py-2 rounded-lg text-xs font-semibold transition ${
+                    isActive('/pending-approvals')
+                      ? 'bg-teal-50 text-teal-800'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                  }`}
+                >
+                  <CheckSquare className="w-3.5 h-3.5 text-teal-600" />
+                  <span>Approvals</span>
+                </Link>
+              )}
+
               {/* Maintenance Dropdown */}
-              {isAuthenticated && (canManageMaintenance(user) || canViewTechnicianTasks(user)) && (
+              {isAuthenticated && (canManageMaintenance(user) || isLabTechnician(user)) && (
                 <div className="relative">
                   <button
                     onClick={() =>
@@ -239,31 +257,35 @@ export default function Navbar() {
                       >
                         <Wrench className="w-3.5 h-3.5 text-teal-600" /> Work Orders
                       </Link>
-                      <Link
-                        to="/maintenance/requests"
-                        className="flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-teal-50 hover:text-teal-900"
-                      >
-                        <CheckSquare className="w-3.5 h-3.5 text-amber-600" /> Approval Queue
-                      </Link>
-                      <Link
-                        to="/maintenance/schedules"
-                        className="flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-teal-50 hover:text-teal-900"
-                      >
-                        <Calendar className="w-3.5 h-3.5 text-indigo-600" /> PM Schedules
-                      </Link>
-                      <Link
-                        to="/maintenance/overview"
-                        className="flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-teal-50 hover:text-teal-900"
-                      >
-                        <Activity className="w-3.5 h-3.5 text-rose-600" /> Downtime Analytics
-                      </Link>
+                      {canManageMaintenance(user) && (
+                        <>
+                          <Link
+                            to="/maintenance/requests"
+                            className="flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-teal-50 hover:text-teal-900"
+                          >
+                            <CheckSquare className="w-3.5 h-3.5 text-amber-600" /> Approval Queue
+                          </Link>
+                          <Link
+                            to="/maintenance/schedules"
+                            className="flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-teal-50 hover:text-teal-900"
+                          >
+                            <Calendar className="w-3.5 h-3.5 text-indigo-600" /> PM Schedules
+                          </Link>
+                          <Link
+                            to="/maintenance/overview"
+                            className="flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-teal-50 hover:text-teal-900"
+                          >
+                            <Activity className="w-3.5 h-3.5 text-rose-600" /> Downtime Analytics
+                          </Link>
+                        </>
+                      )}
                     </div>
                   )}
                 </div>
               )}
 
               {/* Operations & Staff Dropdown */}
-              {isAuthenticated && (
+              {isAuthenticated && canViewOperations(user) && (
                 <div className="relative">
                   <button
                     onClick={() =>
@@ -392,16 +414,19 @@ export default function Navbar() {
                       ? '/dashboard/manager'
                       : isInstitutionAdmin(user) || isSystemAdmin(user)
                       ? '/dashboard/institution'
+                      : isLabTechnician(user)
+                      ? '/my-tasks'
                       : '/dashboard/researcher'
                   }
                   className={`flex items-center space-x-1 px-3 py-2 rounded-lg text-xs font-semibold transition ${
-                    location.pathname.startsWith('/dashboard')
+                    location.pathname.startsWith('/dashboard') ||
+                    (isLabTechnician(user) && location.pathname === '/my-tasks')
                       ? 'bg-teal-600 text-white'
                       : 'bg-teal-50 text-teal-800 hover:bg-teal-100'
                   }`}
                 >
                   <Activity className="w-3.5 h-3.5" />
-                  <span>Dashboard</span>
+                  <span>{isLabTechnician(user) ? 'Workbench' : 'Dashboard'}</span>
                 </Link>
               )}
             </div>
@@ -572,6 +597,18 @@ export default function Navbar() {
             >
               Live Equipment Monitor
             </Link>
+
+            {/* Booking Approvals */}
+            {isAuthenticated && canApproveBookings(user) && (
+              <Link
+                to="/pending-approvals"
+                onClick={() => setMobileMenuOpen(false)}
+                className="block px-3 py-2 rounded-md text-xs font-semibold text-teal-800 bg-teal-50 hover:bg-teal-100"
+              >
+                Booking Approvals
+              </Link>
+            )}
+
             {isAuthenticated && canBookEquipment(user) && (
               <>
                 <Link
@@ -591,7 +628,7 @@ export default function Navbar() {
               </>
             )}
 
-            {isAuthenticated && canManageMaintenance(user) && (
+            {isAuthenticated && (canManageMaintenance(user) || isLabTechnician(user)) && (
               <>
                 <div className="px-3 pt-2 text-[10px] font-bold text-slate-400 uppercase">
                   Maintenance
@@ -603,31 +640,35 @@ export default function Navbar() {
                 >
                   Work Orders
                 </Link>
-                <Link
-                  to="/maintenance/requests"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="block px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50"
-                >
-                  Approval Queue
-                </Link>
-                <Link
-                  to="/maintenance/schedules"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="block px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50"
-                >
-                  PM Schedules
-                </Link>
-                <Link
-                  to="/maintenance/overview"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="block px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50"
-                >
-                  Downtime Overview
-                </Link>
+                {canManageMaintenance(user) && (
+                  <>
+                    <Link
+                      to="/maintenance/requests"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="block px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50"
+                    >
+                      Approval Queue
+                    </Link>
+                    <Link
+                      to="/maintenance/schedules"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="block px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50"
+                    >
+                      PM Schedules
+                    </Link>
+                    <Link
+                      to="/maintenance/overview"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="block px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50"
+                    >
+                      Downtime Overview
+                    </Link>
+                  </>
+                )}
               </>
             )}
 
-            {isAuthenticated && (
+            {isAuthenticated && canViewOperations(user) && (
               <>
                 <div className="px-3 pt-2 text-[10px] font-bold text-slate-400 uppercase">
                   Operations &amp; Tasks
@@ -648,6 +689,15 @@ export default function Navbar() {
                 >
                   Calibration Records
                 </Link>
+                {canManageMaintenance(user) && (
+                  <Link
+                    to="/technicians"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="block px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50"
+                  >
+                    Technician Workload
+                  </Link>
+                )}
               </>
             )}
 
@@ -680,6 +730,16 @@ export default function Navbar() {
               </>
             )}
 
+            {isAuthenticated && canManageSharing(user) && (
+              <Link
+                to="/agreements"
+                onClick={() => setMobileMenuOpen(false)}
+                className="block px-3 py-2 rounded-md text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                MOUs &amp; Sharing Agreements
+              </Link>
+            )}
+
             {isAuthenticated && canViewReports(user) && (
               <Link
                 to="/reports"
@@ -687,6 +747,26 @@ export default function Navbar() {
                 className="block px-3 py-2 rounded-md text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
                 Reports &amp; Export
+              </Link>
+            )}
+
+            {isAuthenticated && (
+              <Link
+                to={
+                  isResearcherStudent(user)
+                    ? '/dashboard/researcher'
+                    : isLabManager(user)
+                    ? '/dashboard/manager'
+                    : isInstitutionAdmin(user) || isSystemAdmin(user)
+                    ? '/dashboard/institution'
+                    : isLabTechnician(user)
+                    ? '/my-tasks'
+                    : '/dashboard/researcher'
+                }
+                onClick={() => setMobileMenuOpen(false)}
+                className="block px-3 py-2 rounded-md text-xs font-semibold text-teal-800 bg-teal-50 hover:bg-teal-100"
+              >
+                {isLabTechnician(user) ? 'Workbench' : 'Dashboard'}
               </Link>
             )}
           </div>

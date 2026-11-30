@@ -142,25 +142,45 @@ export default function App() {
               <Route
                 path="/maintenance/requests"
                 element={
-                  <ProtectedRoute>
+                  <RoleGuard
+                    allowedRoles={[
+                      'ROLE_LAB_MANAGER',
+                      'ROLE_INSTITUTION_ADMIN',
+                      'ROLE_SYSTEM_ADMIN',
+                    ]}
+                  >
                     <MaintenanceRequests />
-                  </ProtectedRoute>
+                  </RoleGuard>
                 }
               />
               <Route
                 path="/work-orders"
                 element={
-                  <ProtectedRoute>
+                  <RoleGuard
+                    allowedRoles={[
+                      'ROLE_LAB_TECHNICIAN',
+                      'ROLE_LAB_MANAGER',
+                      'ROLE_INSTITUTION_ADMIN',
+                      'ROLE_SYSTEM_ADMIN',
+                    ]}
+                  >
                     <WorkOrders />
-                  </ProtectedRoute>
+                  </RoleGuard>
                 }
               />
               <Route
                 path="/work-orders/:id"
                 element={
-                  <ProtectedRoute>
+                  <RoleGuard
+                    allowedRoles={[
+                      'ROLE_LAB_TECHNICIAN',
+                      'ROLE_LAB_MANAGER',
+                      'ROLE_INSTITUTION_ADMIN',
+                      'ROLE_SYSTEM_ADMIN',
+                    ]}
+                  >
                     <WorkOrderDetail />
-                  </ProtectedRoute>
+                  </RoleGuard>
                 }
               />
               <Route
@@ -197,9 +217,16 @@ export default function App() {
               <Route
                 path="/calibration"
                 element={
-                  <ProtectedRoute>
+                  <RoleGuard
+                    allowedRoles={[
+                      'ROLE_LAB_TECHNICIAN',
+                      'ROLE_LAB_MANAGER',
+                      'ROLE_INSTITUTION_ADMIN',
+                      'ROLE_SYSTEM_ADMIN',
+                    ]}
+                  >
                     <Calibration />
-                  </ProtectedRoute>
+                  </RoleGuard>
                 }
               />
               <Route
@@ -280,9 +307,16 @@ export default function App() {
               <Route
                 path="/billing/invoices/:id"
                 element={
-                  <ProtectedRoute>
+                  <RoleGuard
+                    allowedRoles={[
+                      'ROLE_LAB_MANAGER',
+                      'ROLE_DEPARTMENT_HEAD',
+                      'ROLE_INSTITUTION_ADMIN',
+                      'ROLE_SYSTEM_ADMIN',
+                    ]}
+                  >
                     <InvoiceDetail />
-                  </ProtectedRoute>
+                  </RoleGuard>
                 }
               />
 
@@ -347,7 +381,6 @@ export default function App() {
                   <RoleGuard
                     allowedRoles={[
                       'ROLE_LAB_MANAGER',
-                      'ROLE_DEPARTMENT_HEAD',
                       'ROLE_INSTITUTION_ADMIN',
                       'ROLE_SYSTEM_ADMIN',
                     ]}

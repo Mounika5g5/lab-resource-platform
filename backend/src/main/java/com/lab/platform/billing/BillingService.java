@@ -286,7 +286,7 @@ public class BillingService {
         LocalDateTime start = dto.getPeriodStart().atStartOfDay();
         LocalDateTime end = dto.getPeriodEnd().atTime(23, 59, 59);
 
-        List<UsageCharge> unbilled = chargeRepository.findUnbilledCharges(institutionId, dto.getDepartmentId(), start, end);
+        List<UsageCharge> unbilled = chargeRepository.findUnbilledCharges(institutionId, dto.getDepartmentId(), dto.getEquipmentId(), start, end);
         if (unbilled.isEmpty()) {
             throw new BadRequestException("No unbilled usage charges found for the specified period.");
         }

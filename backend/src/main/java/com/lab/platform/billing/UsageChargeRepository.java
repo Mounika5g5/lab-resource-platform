@@ -39,12 +39,14 @@ public interface UsageChargeRepository extends JpaRepository<UsageCharge, Long> 
 
     @Query("SELECT uc FROM UsageCharge uc WHERE (:institutionId IS NULL OR uc.institution.id = :institutionId) " +
            "AND (:departmentId IS NULL OR (uc.department IS NOT NULL AND uc.department.id = :departmentId)) " +
+           "AND (:equipmentId IS NULL OR (uc.equipment IS NOT NULL AND uc.equipment.id = :equipmentId)) " +
            "AND uc.billed = false " +
            "AND (:start IS NULL OR uc.createdAt >= :start) " +
            "AND (:end IS NULL OR uc.createdAt <= :end)")
     List<UsageCharge> findUnbilledCharges(
             @Param("institutionId") Long institutionId,
             @Param("departmentId") Long departmentId,
+            @Param("equipmentId") Long equipmentId,
             @Param("start") LocalDateTime start,
             @Param("end") LocalDateTime end
     );
