@@ -1,27 +1,56 @@
 package com.lab.platform.sharing;
 
+import jakarta.persistence.criteria.Predicate;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.stereotype.Repository;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
 @Repository
-public interface SharingListingRepository extends JpaRepository<SharingListing, Long> {
+public interface SharingListingRepository extends JpaRepository<SharingListing, Long>, JpaSpecificationExecutor<SharingListing> {
 
     Optional<SharingListing> findByEquipmentId(Long equipmentId);
 
     List<SharingListing> findByActiveTrue();
 
-    @Query("SELECT l FROM SharingListing l WHERE l.active = true " +
-           "AND (:institutionId IS NULL OR l.equipment.department.institution.id = :institutionId) " +
-           "AND (:category IS NULL OR LOWER(l.equipment.category) = LOWER(:category)) " +
-           "AND (:keyword IS NULL OR LOWER(l.equipment.name) LIKE LOWER(CONCAT('%', :keyword, '%')) " +
-           "     OR LOWER(l.equipment.description) LIKE LOWER(CONCAT('%', :keyword, '%')))")
-    List<SharingListing> searchListings(
-            @Param("institutionId") Long institutionId,
-            @Param("category") String category,
-            @Param("keyword") String keyword);
+    /**
+     * Dynamic specification-based search to avoid PostgreSQL untyped-null issues
+     * (e.g., ERROR: function lower(bytea) does not exist) when optional filters are null.
+     */
+    default List<SharingListing> searchListings(Long institutionId, String category, String keyword) {
+        Specification<SharingListing> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            predicates.add(cb.isTrue(root.get("active")));
+
+            if (institutionId != null) {
+                predicates.add(cb.equal(
+                        root.get("equipment").get("department").get("institution").get("id"),
+                        institutionId
+                ));
+            }
+
+            if (category != null && !category.trim().isEmpty()) {
+                predicates.add(cb.equal(
+                        cb.lower(root.get("equipment").get("category")),
+                        category.trim().toLowerCase()
+                ));
+            }
+
+            if (keyword != null && !keyword.trim().isEmpty()) {
+                String pattern = "%" + keyword.trim().toLowerCase() + "%";
+                predicates.add(cb.or(
+                        cb.like(cb.lower(root.get("equipment").get("name")), pattern),
+                        cb.like(cb.lower(root.get("equipment").get("description")), pattern)
+                ));
+            }
+
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+
+        return findAll(spec);
+    }
 }

@@ -1,17 +1,22 @@
 package com.lab.platform.equipment;
 
 import jakarta.persistence.LockModeType;
+import jakarta.persistence.criteria.Predicate;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
 @Repository
-public interface EquipmentRepository extends JpaRepository<Equipment, Long> {
+public interface EquipmentRepository extends JpaRepository<Equipment, Long>, JpaSpecificationExecutor<Equipment> {
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT e FROM Equipment e WHERE e.id = :id")
@@ -23,26 +28,54 @@ public interface EquipmentRepository extends JpaRepository<Equipment, Long> {
 
     Optional<Equipment> findByAssetTag(String assetTag);
 
-    @Query("SELECT e FROM Equipment e WHERE " +
-           "(:keyword IS NULL OR LOWER(e.name) LIKE LOWER(CONCAT('%', :keyword, '%')) " +
-           "  OR LOWER(e.assetTag) LIKE LOWER(CONCAT('%', :keyword, '%')) " +
-           "  OR LOWER(e.manufacturer) LIKE LOWER(CONCAT('%', :keyword, '%')) " +
-           "  OR LOWER(e.modelNumber) LIKE LOWER(CONCAT('%', :keyword, '%')) " +
-           "  OR LOWER(e.category) LIKE LOWER(CONCAT('%', :keyword, '%')) " +
-           "  OR LOWER(e.tags) LIKE LOWER(CONCAT('%', :keyword, '%')) " +
-           "  OR LOWER(e.description) LIKE LOWER(CONCAT('%', :keyword, '%'))) AND " +
-           "(:category IS NULL OR :category = '' OR LOWER(e.category) = LOWER(:category)) AND " +
-           "(:status IS NULL OR e.status = :status) AND " +
-           "(:institutionId IS NULL OR e.institution.id = :institutionId) AND " +
-           "(:departmentId IS NULL OR e.department.id = :departmentId) " +
-           "ORDER BY e.name ASC")
-    List<Equipment> findByFilter(
-            @Param("keyword") String keyword,
-            @Param("category") String category,
-            @Param("status") EquipmentStatus status,
-            @Param("institutionId") Long institutionId,
-            @Param("departmentId") Long departmentId
-    );
+    /**
+     * Dynamic specification-based filter to avoid PostgreSQL untyped-null issues
+     * (e.g., ERROR: function lower(bytea) does not exist) when optional filters are null.
+     */
+    default List<Equipment> findByFilter(
+            String keyword,
+            String category,
+            EquipmentStatus status,
+            Long institutionId,
+            Long departmentId
+    ) {
+        Specification<Equipment> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+
+            if (keyword != null && !keyword.trim().isEmpty()) {
+                String pattern = "%" + keyword.trim().toLowerCase() + "%";
+                predicates.add(cb.or(
+                        cb.like(cb.lower(root.get("name")), pattern),
+                        cb.like(cb.lower(root.get("assetTag")), pattern),
+                        cb.like(cb.lower(root.get("manufacturer")), pattern),
+                        cb.like(cb.lower(root.get("modelNumber")), pattern),
+                        cb.like(cb.lower(root.get("category")), pattern),
+                        cb.like(cb.lower(root.get("tags")), pattern),
+                        cb.like(cb.lower(root.get("description")), pattern)
+                ));
+            }
+
+            if (category != null && !category.trim().isEmpty()) {
+                predicates.add(cb.equal(cb.lower(root.get("category")), category.trim().toLowerCase()));
+            }
+
+            if (status != null) {
+                predicates.add(cb.equal(root.get("status"), status));
+            }
+
+            if (institutionId != null) {
+                predicates.add(cb.equal(root.get("institution").get("id"), institutionId));
+            }
+
+            if (departmentId != null) {
+                predicates.add(cb.equal(root.get("department").get("id"), departmentId));
+            }
+
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+
+        return findAll(spec, Sort.by(Sort.Direction.ASC, "name"));
+    }
 
     @Query("SELECT DISTINCT e.category FROM Equipment e WHERE e.category IS NOT NULL ORDER BY e.category ASC")
     List<String> findDistinctCategories();
