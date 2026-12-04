@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import axios from 'axios';
+import { uploadFile } from '../../api/fileApi';
 import { Upload, FileCheck, AlertCircle, Loader2, X } from 'lucide-react';
 
 export default function FileUpload({ onUploadSuccess, label = "Upload Document or Certificate", accept = ".pdf,.png,.jpg,.jpeg", maxSizeMB = 10 }) {
@@ -26,24 +26,16 @@ export default function FileUpload({ onUploadSuccess, label = "Upload Document o
     }
 
     setUploading(true);
-    const formData = new FormData();
-    formData.append('file', file);
 
     try {
-      const token = localStorage.getItem('token');
-      const response = await axios.post('/api/files/upload', formData, {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-          ...(token ? { Authorization: `Bearer ${token}` } : {})
-        }
-      });
+      const uploadedData = await uploadFile(file);
 
-      setUploadedFile(response.data);
+      setUploadedFile(uploadedData);
       if (onUploadSuccess) {
-        onUploadSuccess(response.data);
+        onUploadSuccess(uploadedData);
       }
     } catch (err) {
-      setError(err.response?.data?.message || err.message || 'Upload failed.');
+      setError(err.message || 'Upload failed. Please verify file format and size.');
     } finally {
       setUploading(false);
     }

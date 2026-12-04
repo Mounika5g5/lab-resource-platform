@@ -13,4 +13,7 @@ export const getDownloadToken = (storedFileName, originalFileName, contentType) 
     params: { storedFileName, originalFileName, contentType },
   });
 
-export const getDownloadUrlByToken = (token) => `/api/files/download?token=${token}`;
+export const getDownloadUrlByToken = (token) => {
+  const baseUrl = import.meta.env.VITE_API_URL || '/api';
+  return `${baseUrl.replace(/\/$/, '')}/files/download?token=${encodeURIComponent(token)}`;
+};

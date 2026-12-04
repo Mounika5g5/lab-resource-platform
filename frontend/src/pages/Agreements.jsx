@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/client';
 import { canManageSharing, isInstitutionAdmin, isSystemAdmin } from '../utils/roleHelper';
@@ -14,7 +15,10 @@ import {
   Layers,
   Receipt,
   Clock,
-  User
+  User,
+  Plus,
+  Share2,
+  ListOrdered
 } from 'lucide-react';
 import { format } from 'date-fns';
 
@@ -22,9 +26,23 @@ export default function Agreements() {
   const { user } = useAuth();
 
   const [agreements, setAgreements] = useState([]);
+  const [institutions, setInstitutions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [actionSuccess, setActionSuccess] = useState('');
+
+  // Create Agreement Modal State
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState('');
+  const [createForm, setCreateForm] = useState({
+    providerInstitutionId: '',
+    consumerInstitutionId: '',
+    validFrom: new Date().toISOString().slice(0, 10),
+    validTo: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+    feePerHour: '120',
+    billingTerms: 'Standard inter-institution bilateral sharing agreement covering scheduled laboratory equipment access and monthly settlement.',
+  });
 
   // Revoke Dialog State
   const [revokeDialog, setRevokeDialog] = useState({ open: false, agreementId: null, reason: '' });
@@ -47,7 +65,49 @@ export default function Agreements() {
 
   useEffect(() => {
     fetchAgreements();
+    api.get('/institutions')
+      .then((res) => {
+        if (res.success && res.data) {
+          setInstitutions(res.data);
+        }
+      })
+      .catch(() => {});
   }, []);
+
+  const handleCreateAgreement = async (e) => {
+    e.preventDefault();
+    setCreateError('');
+    if (!createForm.providerInstitutionId || !createForm.consumerInstitutionId) {
+      setCreateError('Please select both Provider and Consumer institutions.');
+      return;
+    }
+    if (createForm.providerInstitutionId === createForm.consumerInstitutionId) {
+      setCreateError('Provider and Consumer institutions must be different.');
+      return;
+    }
+
+    setCreating(true);
+    try {
+      const res = await api.post('/sharing/agreements', {
+        providerInstitutionId: Number(createForm.providerInstitutionId),
+        consumerInstitutionId: Number(createForm.consumerInstitutionId),
+        validFrom: createForm.validFrom,
+        validTo: createForm.validTo,
+        feePerHour: Number(createForm.feePerHour) || 0,
+        billingTerms: createForm.billingTerms,
+      });
+      if (res.success) {
+        setActionSuccess(`Bilateral agreement ${res.data?.agreementNumber || ''} established successfully!`);
+        setShowCreateModal(false);
+        fetchAgreements();
+        setTimeout(() => setActionSuccess(''), 4000);
+      }
+    } catch (err) {
+      setCreateError(err.message || 'Failed to establish bilateral agreement.');
+    } finally {
+      setCreating(false);
+    }
+  };
 
   const handleOpenFees = (agr) => {
     setFeeModal({ open: true, agreement: agr, fees: [], loading: true });
@@ -99,8 +159,33 @@ export default function Agreements() {
           </p>
         </div>
 
-        <div className="text-xs font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200 px-3 py-1.5 rounded-xl">
-          Active Agreements: {agreements.filter((a) => a.status === 'ACTIVE').length}
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            to="/shared-equipment"
+            className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition flex items-center gap-1.5"
+          >
+            <Share2 className="w-3.5 h-3.5 text-indigo-600" /> Shared Labs
+          </Link>
+          <Link
+            to="/access-requests"
+            className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition flex items-center gap-1.5"
+          >
+            <ListOrdered className="w-3.5 h-3.5 text-teal-600" /> Access Requests
+          </Link>
+          <div className="text-xs font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200 px-3 py-2 rounded-xl">
+            Active MOUs: {agreements.filter((a) => a.status === 'ACTIVE').length}
+          </div>
+          {isIA && (
+            <button
+              onClick={() => {
+                setCreateError('');
+                setShowCreateModal(true);
+              }}
+              className="px-4 py-2 bg-indigo-700 hover:bg-indigo-800 text-white rounded-xl text-xs font-bold shadow-sm transition flex items-center gap-1.5"
+            >
+              <Plus className="w-4 h-4" /> Establish Bilateral Agreement
+            </button>
+          )}
         </div>
       </div>
 
@@ -123,9 +208,17 @@ export default function Agreements() {
         <div className="text-center py-16 bg-white rounded-2xl border border-dashed border-slate-300">
           <FileText className="w-12 h-12 text-slate-300 mx-auto mb-3" />
           <h3 className="text-lg font-semibold text-slate-800">No Sharing Agreements Found</h3>
-          <p className="text-sm text-slate-500 mt-1">
-            Bilateral agreements are automatically established when host institutions approve external access requests.
+          <p className="text-sm text-slate-500 mt-1 max-w-lg mx-auto">
+            Bilateral agreements are automatically established when host institutions approve external access requests, or you can establish a formal MOU directly.
           </p>
+          {isIA && (
+            <button
+              onClick={() => setShowCreateModal(true)}
+              className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 bg-indigo-700 hover:bg-indigo-800 text-white rounded-xl text-xs font-bold shadow-sm transition"
+            >
+              <Plus className="w-4 h-4" /> Establish First Bilateral Agreement
+            </button>
+          )}
         </div>
       ) : (
         <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden divide-y divide-slate-200">
@@ -299,6 +392,135 @@ export default function Agreements() {
                 Close
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Create Bilateral Agreement Modal */}
+      {showCreateModal && (
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+            <div className="flex justify-between items-center pb-3 border-b border-slate-200">
+              <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                <FileText className="w-4 h-4 text-indigo-700" />
+                Establish Bilateral Sharing Agreement (MOU)
+              </h3>
+              <button onClick={() => setShowCreateModal(false)} className="text-slate-400 hover:text-slate-600">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {createError && (
+              <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-xl flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                <span>{createError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleCreateAgreement} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Provider Institution (Host) *
+                  </label>
+                  <select
+                    required
+                    value={createForm.providerInstitutionId}
+                    onChange={(e) => setCreateForm({ ...createForm, providerInstitutionId: e.target.value })}
+                    className="w-full p-2.5 border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-indigo-600"
+                  >
+                    <option value="">-- Select Host --</option>
+                    {institutions.map((inst) => (
+                      <option key={inst.id} value={inst.id}>
+                        {inst.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Consumer Institution (Partner) *
+                  </label>
+                  <select
+                    required
+                    value={createForm.consumerInstitutionId}
+                    onChange={(e) => setCreateForm({ ...createForm, consumerInstitutionId: e.target.value })}
+                    className="w-full p-2.5 border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-indigo-600"
+                  >
+                    <option value="">-- Select Partner --</option>
+                    {institutions.map((inst) => (
+                      <option key={inst.id} value={inst.id}>
+                        {inst.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Valid From *</label>
+                  <input
+                    type="date"
+                    required
+                    value={createForm.validFrom}
+                    onChange={(e) => setCreateForm({ ...createForm, validFrom: e.target.value })}
+                    className="w-full p-2.5 border border-slate-300 rounded-xl text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Valid To *</label>
+                  <input
+                    type="date"
+                    required
+                    value={createForm.validTo}
+                    onChange={(e) => setCreateForm({ ...createForm, validTo: e.target.value })}
+                    className="w-full p-2.5 border border-slate-300 rounded-xl text-xs"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Standard External Rate ($ / hr) *</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  required
+                  value={createForm.feePerHour}
+                  onChange={(e) => setCreateForm({ ...createForm, feePerHour: e.target.value })}
+                  className="w-full p-2.5 border border-slate-300 rounded-xl text-xs"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Billing &amp; Governance Terms</label>
+                <textarea
+                  rows={3}
+                  value={createForm.billingTerms}
+                  onChange={(e) => setCreateForm({ ...createForm, billingTerms: e.target.value })}
+                  className="w-full p-2.5 border border-slate-300 rounded-xl text-xs"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setShowCreateModal(false)}
+                  className="px-3.5 py-1.5 border border-slate-300 text-slate-700 rounded-xl text-xs hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={creating}
+                  className="px-4 py-1.5 bg-indigo-700 text-white rounded-xl text-xs font-bold hover:bg-indigo-800 disabled:opacity-50"
+                >
+                  {creating ? 'Establishing...' : 'Confirm Agreement'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

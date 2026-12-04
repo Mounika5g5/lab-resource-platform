@@ -58,6 +58,8 @@ public class PreventiveScheduleService {
 
         PreventiveMaintenanceSchedule schedule = PreventiveMaintenanceSchedule.builder()
                 .equipment(equipment)
+                .title(dto.getTitle() != null && !dto.getTitle().isBlank() ? dto.getTitle().trim() : "PM: " + equipment.getName())
+                .description(dto.getDescription())
                 .repeatPeriodDays(dto.getRepeatPeriodDays())
                 .nextDueDate(dto.getNextDueDate())
                 .active(dto.getActive() != null ? dto.getActive() : true)

@@ -20,10 +20,12 @@ import {
   AlertCircle,
   CheckCircle2,
   X,
+  Plus,
   ExternalLink,
   Layers,
   ArrowRight,
-  ListOrdered
+  ListOrdered,
+  SlidersHorizontal
 } from 'lucide-react';
 
 export default function SharedEquipment() {
@@ -38,6 +40,21 @@ export default function SharedEquipment() {
   const [searchKeyword, setSearchKeyword] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
   const [selectedInstitution, setSelectedInstitution] = useState('');
+
+  // Publish / Manage Listing Modal State
+  const [showPublishModal, setShowPublishModal] = useState(false);
+  const [allEquipment, setAllEquipment] = useState([]);
+  const [publishForm, setPublishForm] = useState({
+    equipmentId: '',
+    feePerHour: '120',
+    externalSharePercentage: '25',
+    minNoticeHours: '24',
+    maxBookingHours: '4',
+    termsAndConditions: 'Open to accredited partner institutions with active bilateral MOU.',
+    active: true,
+  });
+  const [publishing, setPublishing] = useState(false);
+  const [publishError, setPublishError] = useState('');
 
   // Access Request Modal State
   const [selectedListing, setSelectedListing] = useState(null);
@@ -77,6 +94,14 @@ export default function SharedEquipment() {
 
   useEffect(() => {
     fetchInstitutions();
+    if (canManageSharing(user)) {
+      api.get('/equipment')
+        .then((res) => {
+          const list = res?.data || res?.content || (Array.isArray(res) ? res : []);
+          setAllEquipment(Array.isArray(list) ? list : []);
+        })
+        .catch(() => {});
+    }
   }, []);
 
   useEffect(() => {
@@ -86,6 +111,61 @@ export default function SharedEquipment() {
   const handleSearchSubmit = (e) => {
     e.preventDefault();
     fetchListings();
+  };
+
+  const handleOpenPublishModal = (existingListing = null) => {
+    setPublishError('');
+    if (existingListing) {
+      setPublishForm({
+        equipmentId: String(existingListing.equipment?.id || ''),
+        feePerHour: String(existingListing.feePerHour ?? 120),
+        externalSharePercentage: String(existingListing.externalSharePercentage ?? 25),
+        minNoticeHours: String(existingListing.minNoticeHours ?? 24),
+        maxBookingHours: String(existingListing.maxBookingHours ?? 4),
+        termsAndConditions: existingListing.termsAndConditions || '',
+        active: existingListing.active !== false,
+      });
+    } else {
+      setPublishForm({
+        equipmentId: '',
+        feePerHour: '120',
+        externalSharePercentage: '25',
+        minNoticeHours: '24',
+        maxBookingHours: '4',
+        termsAndConditions: 'Open to accredited partner institutions with active bilateral MOU.',
+        active: true,
+      });
+    }
+    setShowPublishModal(true);
+  };
+
+  const handlePublishListing = async (e) => {
+    e.preventDefault();
+    setPublishError('');
+    if (!publishForm.equipmentId) {
+      setPublishError('Please select an instrument to publish.');
+      return;
+    }
+    setPublishing(true);
+    try {
+      const res = await api.post('/sharing/listings', {
+        equipmentId: Number(publishForm.equipmentId),
+        feePerHour: Number(publishForm.feePerHour) || 0,
+        externalSharePercentage: Number(publishForm.externalSharePercentage) || 25,
+        minNoticeHours: Number(publishForm.minNoticeHours) || 24,
+        maxBookingHours: Number(publishForm.maxBookingHours) || 4,
+        termsAndConditions: publishForm.termsAndConditions,
+        active: publishForm.active,
+      });
+      if (res.success) {
+        setShowPublishModal(false);
+        fetchListings();
+      }
+    } catch (err) {
+      setPublishError(err.message || 'Failed to save sharing listing.');
+    } finally {
+      setPublishing(false);
+    }
   };
 
   const handleOpenRequestModal = (listing) => {
@@ -188,6 +268,14 @@ export default function SharedEquipment() {
                   <Share2 className="w-3.5 h-3.5 text-indigo-400" />
                   <span>Partnership Analytics</span>
                 </Link>
+                <button
+                  type="button"
+                  onClick={() => handleOpenPublishModal(null)}
+                  className="px-3.5 py-1.5 rounded-lg bg-white text-teal-900 hover:bg-teal-50 font-bold transition flex items-center gap-1.5 shadow-sm"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Publish Equipment</span>
+                </button>
               </>
             )}
           </div>
@@ -360,9 +448,17 @@ export default function SharedEquipment() {
                   </Link>
 
                   {isAuthenticated ? (
-                    isOwnInstitution ? (
-                      <span className="text-xs text-slate-400 italic">Internal Resource</span>
-                    ) : (
+                    canManageSharing(user) ? (
+                      <button
+                        onClick={() => handleOpenPublishModal(listing)}
+                        className="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 rounded-xl text-xs font-semibold transition flex items-center gap-1"
+                      >
+                        <SlidersHorizontal className="w-3.5 h-3.5" />
+                        <span>Configure Listing</span>
+                      </button>
+                    ) : isOwnInstitution ? (
+                      <span className="text-xs text-slate-400 italic">Home Institution Resource</span>
+                    ) : canRequestSharedAccess(user) ? (
                       <button
                         onClick={() => handleOpenRequestModal(listing)}
                         className="px-3 py-1.5 bg-teal-700 hover:bg-teal-800 text-white rounded-xl text-xs font-semibold shadow-sm transition flex items-center gap-1"
@@ -370,6 +466,8 @@ export default function SharedEquipment() {
                         <Shield className="w-3.5 h-3.5" />
                         <span>Request Access</span>
                       </button>
+                    ) : (
+                      <span className="text-xs text-slate-400 italic">Partner View Only</span>
                     )
                   ) : (
                     <Link
@@ -383,6 +481,128 @@ export default function SharedEquipment() {
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* Publish / Configure Sharing Listing Modal */}
+      {showPublishModal && (
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+            <div className="flex justify-between items-center pb-3 border-b border-slate-200">
+              <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                <Share2 className="w-4 h-4 text-teal-700" />
+                Publish Equipment to Shared Labs Marketplace
+              </h3>
+              <button onClick={() => setShowPublishModal(false)} className="text-slate-400 hover:text-slate-600">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {publishError && (
+              <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-xl flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                <span>{publishError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handlePublishListing} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Target Equipment *</label>
+                <select
+                  required
+                  value={publishForm.equipmentId}
+                  onChange={(e) => setPublishForm({ ...publishForm, equipmentId: e.target.value })}
+                  className="w-full p-2.5 border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-teal-600"
+                >
+                  <option value="">-- Choose Equipment --</option>
+                  {allEquipment.map((eq) => (
+                    <option key={eq.id} value={eq.id}>
+                      {eq.name} ({eq.institution?.name || 'Institution'})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">External Fee ($ / hr) *</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    required
+                    value={publishForm.feePerHour}
+                    onChange={(e) => setPublishForm({ ...publishForm, feePerHour: e.target.value })}
+                    className="w-full p-2.5 border border-slate-300 rounded-xl text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Weekly External Cap (%) *</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="100"
+                    required
+                    value={publishForm.externalSharePercentage}
+                    onChange={(e) => setPublishForm({ ...publishForm, externalSharePercentage: e.target.value })}
+                    className="w-full p-2.5 border border-slate-300 rounded-xl text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Min Advance Notice (hrs) *</label>
+                  <input
+                    type="number"
+                    min="1"
+                    required
+                    value={publishForm.minNoticeHours}
+                    onChange={(e) => setPublishForm({ ...publishForm, minNoticeHours: e.target.value })}
+                    className="w-full p-2.5 border border-slate-300 rounded-xl text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Max Session Length (hrs) *</label>
+                  <input
+                    type="number"
+                    min="1"
+                    required
+                    value={publishForm.maxBookingHours}
+                    onChange={(e) => setPublishForm({ ...publishForm, maxBookingHours: e.target.value })}
+                    className="w-full p-2.5 border border-slate-300 rounded-xl text-xs"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Terms &amp; Safety Prerequisites</label>
+                <textarea
+                  rows={2}
+                  value={publishForm.termsAndConditions}
+                  onChange={(e) => setPublishForm({ ...publishForm, termsAndConditions: e.target.value })}
+                  className="w-full p-2.5 border border-slate-300 rounded-xl text-xs"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setShowPublishModal(false)}
+                  className="px-3.5 py-1.5 border border-slate-300 text-slate-700 rounded-xl text-xs hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={publishing}
+                  className="px-4 py-1.5 bg-teal-700 text-white rounded-xl text-xs font-bold hover:bg-teal-800 disabled:opacity-50"
+                >
+                  {publishing ? 'Publishing...' : 'Save Sharing Listing'}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
 

@@ -179,34 +179,73 @@ export default function EquipmentCatalog() {
 
   return (
     <div className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
-      {/* Header Banner */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between pb-6 border-b border-slate-200 gap-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-            Laboratory Equipment Catalog
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Discover, check real-time availability, and reserve high-value research instrumentation across institutions.
-          </p>
+      {/* Hero Banner */}
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-teal-950 to-slate-900 text-white p-6 sm:p-8 shadow-lg border border-slate-800/80 mb-6">
+        <div className="absolute -top-24 -right-24 w-72 h-72 bg-teal-500/20 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute -bottom-24 -left-16 w-64 h-64 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none" />
+
+        <div className="relative flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+          <div className="max-w-2xl">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/30 text-teal-200 text-xs font-semibold mb-3">
+              <Beaker className="w-3.5 h-3.5" />
+              Multi-Institution Research Network
+            </span>
+            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-white">
+              Laboratory Equipment Catalog
+            </h1>
+            <p className="mt-2 text-sm sm:text-base text-slate-300 leading-relaxed">
+              Discover high-value analytical instruments, inspect real-time availability, and coordinate shared reservations across partner institutions.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <Link
+              to="/sharing/equipment"
+              className="inline-flex items-center px-4 py-2.5 bg-white/10 hover:bg-white/20 backdrop-blur-sm border border-white/20 text-white text-sm font-semibold rounded-xl transition"
+            >
+              <Share2 className="w-4 h-4 mr-2 text-teal-300" />
+              Explore Shared Labs
+            </Link>
+
+            {canAddEquipment && (
+              <button
+                onClick={() => setShowAddModal(true)}
+                className="inline-flex items-center px-4 py-2.5 bg-teal-500 hover:bg-teal-400 text-slate-950 text-sm font-bold rounded-xl shadow-md shadow-teal-950/30 transition"
+              >
+                <Plus className="w-4 h-4 mr-1.5" />
+                Register Equipment
+              </button>
+            )}
+          </div>
         </div>
 
-        {canAddEquipment && (
-          <button
-            onClick={() => setShowAddModal(true)}
-            className="inline-flex items-center px-4 py-2.5 bg-teal-700 hover:bg-teal-800 text-white text-sm font-medium rounded-xl shadow-sm transition"
-          >
-            <Plus className="w-4 h-4 mr-1.5" />
-            Register Equipment
-          </button>
-        )}
+        {/* Live Catalog Snapshot */}
+        <div className="relative mt-6 pt-5 border-t border-white/10 grid grid-cols-3 gap-4 sm:max-w-xl">
+          <div>
+            <div className="text-lg sm:text-2xl font-extrabold text-white">{equipmentList.length}</div>
+            <div className="text-[11px] uppercase tracking-wider text-slate-400 font-medium">Instruments</div>
+          </div>
+          <div>
+            <div className="text-lg sm:text-2xl font-extrabold text-emerald-300">
+              {equipmentList.filter((e) => e.status === 'AVAILABLE').length}
+            </div>
+            <div className="text-[11px] uppercase tracking-wider text-slate-400 font-medium">Available Now</div>
+          </div>
+          <div>
+            <div className="text-lg sm:text-2xl font-extrabold text-teal-300">
+              {equipmentList.filter((e) => e.sharableInterInstitution).length}
+            </div>
+            <div className="text-[11px] uppercase tracking-wider text-slate-400 font-medium">Cross-Campus</div>
+          </div>
+        </div>
       </div>
 
       {/* Filter & Search Bar */}
-      <div className="my-6 bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-4">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div className="mb-6 bg-white/95 backdrop-blur-sm p-4 rounded-2xl border border-slate-200/80 shadow-sm space-y-4">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-3.5">
           {/* Keyword Search */}
           <div className="md:col-span-1 relative">
-            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
               <Search className="h-4 w-4" />
             </div>
             <input
@@ -214,7 +253,7 @@ export default function EquipmentCatalog() {
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
               placeholder="Search name, model, specs..."
-              className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-lg text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-600"
+              className="w-full pl-10 pr-3 py-2.5 bg-slate-50/70 border border-slate-200 rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-teal-600 transition"
             />
           </div>
 
@@ -223,7 +262,7 @@ export default function EquipmentCatalog() {
             <select
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
-              className="w-full py-2 px-3 border border-slate-300 rounded-lg text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600"
+              className="w-full py-2.5 px-3.5 bg-slate-50/70 border border-slate-200 rounded-xl text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600 transition"
             >
               <option value="">All Categories</option>
               {categories.map((c) => (
@@ -237,7 +276,7 @@ export default function EquipmentCatalog() {
             <select
               value={selectedStatus}
               onChange={(e) => setSelectedStatus(e.target.value)}
-              className="w-full py-2 px-3 border border-slate-300 rounded-lg text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600"
+              className="w-full py-2.5 px-3.5 bg-slate-50/70 border border-slate-200 rounded-xl text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600 transition"
             >
               <option value="">All Statuses</option>
               <option value="AVAILABLE">Available</option>
@@ -252,7 +291,7 @@ export default function EquipmentCatalog() {
             <select
               value={selectedInstitution}
               onChange={(e) => setSelectedInstitution(e.target.value)}
-              className="w-full py-2 px-3 border border-slate-300 rounded-lg text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600"
+              className="w-full py-2.5 px-3.5 bg-slate-50/70 border border-slate-200 rounded-xl text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600 transition"
             >
               <option value="">All Institutions</option>
               {institutions.map((inst) => (
@@ -302,65 +341,76 @@ export default function EquipmentCatalog() {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {equipmentList.map((item) => (
-            <div
-              key={item.id}
-              className="bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition flex flex-col justify-between overflow-hidden"
-            >
-              <div className="p-5">
-                <div className="flex items-start justify-between gap-2 mb-3">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-teal-700 bg-teal-50 px-2.5 py-1 rounded-md">
-                    {item.category}
-                  </span>
-                  <EquipmentStatusBadge status={item.status} />
-                </div>
-
-                <h3 className="text-lg font-bold text-slate-900 tracking-tight leading-snug line-clamp-1">
-                  {item.name}
-                </h3>
-                <p className="text-xs text-slate-500 font-mono mt-0.5">
-                  Model: {item.modelNumber || 'N/A'} • SN: {item.serialNumber || 'N/A'}
-                </p>
-
-                <p className="text-xs text-slate-600 line-clamp-2 mt-2 leading-relaxed">
-                  {item.description || 'No description provided.'}
-                </p>
-
-                <div className="mt-4 pt-3 border-t border-slate-100 space-y-1.5 text-xs text-slate-600">
-                  <div className="flex items-center">
-                    <MapPin className="w-3.5 h-3.5 mr-1.5 text-slate-400 flex-shrink-0" />
-                    <span className="truncate">{item.locationRoom || 'Main Lab'} • {item.department?.name || 'Department'}</span>
-                  </div>
-                  <div className="flex items-center">
-                    <Layers className="w-3.5 h-3.5 mr-1.5 text-slate-400 flex-shrink-0" />
-                    <span className="truncate">{item.institution?.name || 'Institution'}</span>
-                  </div>
-                  {item.sharableInterInstitution && (
-                    <div className="flex items-center text-teal-700 font-medium">
-                      <Share2 className="w-3.5 h-3.5 mr-1.5 flex-shrink-0" />
-                      <span>Inter-Institution Sharing Eligible</span>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Card Footer */}
-              <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
+          {equipmentList.map((item) => {
+            const topStripe =
+              item.status === 'AVAILABLE'
+                ? 'from-emerald-500 to-teal-500'
+                : item.status === 'BOOKED'
+                ? 'from-amber-400 to-orange-500'
+                : 'from-rose-400 to-red-500';
+            return (
+              <div
+                key={item.id}
+                className="group bg-white rounded-2xl border border-slate-200/90 shadow-sm hover:shadow-lg hover:border-teal-200 hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between overflow-hidden"
+              >
                 <div>
-                  <span className="text-xs text-slate-500 block">Rate</span>
-                  <span className="text-base font-bold text-slate-900">${item.hourlyRate}</span>
-                  <span className="text-xs text-slate-500"> / hr</span>
+                  <div className={`h-1.5 w-full bg-gradient-to-r ${topStripe}`} />
+                  <div className="p-5">
+                    <div className="flex items-start justify-between gap-2 mb-3">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-teal-700 bg-teal-50 border border-teal-100 px-2.5 py-1 rounded-lg">
+                        {item.category}
+                      </span>
+                      <EquipmentStatusBadge status={item.status} />
+                    </div>
+
+                    <h3 className="text-lg font-bold text-slate-900 tracking-tight leading-snug line-clamp-1 group-hover:text-teal-800 transition-colors">
+                      {item.name}
+                    </h3>
+                    <p className="text-xs text-slate-500 font-mono mt-0.5">
+                      Model: {item.modelNumber || 'N/A'} • SN: {item.serialNumber || 'N/A'}
+                    </p>
+
+                    <p className="text-xs text-slate-600 line-clamp-2 mt-2.5 leading-relaxed min-h-[2.25rem]">
+                      {item.description || 'No description provided.'}
+                    </p>
+
+                    <div className="mt-4 pt-3.5 border-t border-slate-100 space-y-2 text-xs text-slate-600">
+                      <div className="flex items-center">
+                        <MapPin className="w-3.5 h-3.5 mr-2 text-slate-400 flex-shrink-0" />
+                        <span className="truncate">{item.locationRoom || 'Main Lab'} • {item.department?.name || 'Department'}</span>
+                      </div>
+                      <div className="flex items-center">
+                        <Layers className="w-3.5 h-3.5 mr-2 text-slate-400 flex-shrink-0" />
+                        <span className="truncate">{item.institution?.name || 'Institution'}</span>
+                      </div>
+                      {item.sharableInterInstitution && (
+                        <div className="inline-flex items-center text-[11px] text-teal-800 bg-teal-50/80 border border-teal-200/70 px-2 py-0.5 rounded-md font-semibold">
+                          <Share2 className="w-3 h-3 mr-1.5 flex-shrink-0 text-teal-600" />
+                          Inter-Institution Sharing Eligible
+                        </div>
+                      )}
+                    </div>
+                  </div>
                 </div>
 
-                <Link
-                  to={`/equipment/${item.id}`}
-                  className="px-4 py-2 bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold rounded-lg shadow-sm transition"
-                >
-                  View & Book
-                </Link>
+                {/* Card Footer */}
+                <div className="px-5 py-3.5 bg-slate-50/80 border-t border-slate-100 flex items-center justify-between">
+                  <div>
+                    <span className="text-[11px] uppercase tracking-wide text-slate-400 font-medium block">Hourly Rate</span>
+                    <span className="text-lg font-extrabold text-slate-900">${item.hourlyRate}</span>
+                    <span className="text-xs text-slate-500"> / hr</span>
+                  </div>
+
+                  <Link
+                    to={`/equipment/${item.id}`}
+                    className="px-4 py-2 bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold rounded-xl shadow-sm transition"
+                  >
+                    View &amp; Book
+                  </Link>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 

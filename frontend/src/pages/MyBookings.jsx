@@ -10,6 +10,7 @@ export default function MyBookings() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [actionMessage, setActionMessage] = useState('');
+  const [actionError, setActionError] = useState('');
   const [processingId, setProcessingId] = useState(null);
 
   const fetchBookings = () => {
@@ -32,6 +33,7 @@ export default function MyBookings() {
 
   const handleCheckIn = async (bookingId) => {
     setProcessingId(bookingId);
+    setActionError('');
     try {
       const res = await api.post(`/bookings/${bookingId}/check-in`);
       if (res.success) {
@@ -40,7 +42,8 @@ export default function MyBookings() {
         setTimeout(() => setActionMessage(''), 4000);
       }
     } catch (err) {
-      alert(err.message || 'Check-in failed.');
+      setActionError(err.message || 'Check-in failed.');
+      setTimeout(() => setActionError(''), 6000);
     } finally {
       setProcessingId(null);
     }
@@ -159,6 +162,13 @@ export default function MyBookings() {
         </div>
       )}
 
+      {actionError && (
+        <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-xl flex items-center space-x-2">
+          <AlertCircle className="w-4 h-4 flex-shrink-0" />
+          <span>{actionError}</span>
+        </div>
+      )}
+
       {loading ? (
         <div className="flex justify-center items-center py-20">
           <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-teal-600"></div>
@@ -253,6 +263,14 @@ export default function MyBookings() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
+                    {/* Awaiting Manager Approval */}
+                    {b.status === 'PENDING_APPROVAL' && (
+                      <span className="inline-flex items-center text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg">
+                        <Clock className="w-3.5 h-3.5 mr-1 text-amber-600" />
+                        Awaiting Lab Manager approval
+                      </span>
+                    )}
+
                     {/* Check In Action Button */}
                     {isEligibleCheckIn && (
                       <button

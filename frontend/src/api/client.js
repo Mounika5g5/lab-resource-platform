@@ -7,12 +7,20 @@ const api = axios.create({
   },
 });
 
-// Request interceptor: automatically attaches JWT token
+// Request interceptor: automatically attaches JWT token and caller timezone
 api.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem('token');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
+    }
+    try {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (tz) {
+        config.headers['X-Timezone'] = tz;
+      }
+    } catch (_) {
+      // ignore if browser lacks Intl timezone
     }
     return config;
   },

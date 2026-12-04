@@ -165,6 +165,15 @@ public class SharingController {
         return ResponseEntity.ok(ApiResponse.ok(agreements));
     }
 
+    @PostMapping("/agreements")
+    @PreAuthorize("hasAnyRole('INSTITUTION_ADMIN', 'SYSTEM_ADMIN')")
+    public ResponseEntity<ApiResponse<SharingAgreement>> createAgreement(
+            @Valid @RequestBody SharingAgreementCreateDto dto,
+            @AuthenticationPrincipal UserPrincipal caller) {
+        SharingAgreement created = sharingService.createAgreement(dto, caller);
+        return ResponseEntity.ok(ApiResponse.ok("Bilateral sharing agreement established successfully", created));
+    }
+
     @GetMapping("/my-grants")
     public ResponseEntity<ApiResponse<List<AccessGrant>>> getMyGrants(
             @AuthenticationPrincipal UserPrincipal caller) {

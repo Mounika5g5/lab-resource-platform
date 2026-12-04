@@ -261,8 +261,12 @@ export default function InvoiceDetail() {
               <p>
                 <span className="text-slate-500">Period: </span>
                 <span className="font-semibold text-slate-900">
-                  {invoice.billingPeriodStart ? new Date(invoice.billingPeriodStart).toLocaleDateString() : ''}{' '}
-                  to {invoice.billingPeriodEnd ? new Date(invoice.billingPeriodEnd).toLocaleDateString() : ''}
+                  {(invoice.periodStart || invoice.billingPeriodStart)
+                    ? new Date(invoice.periodStart || invoice.billingPeriodStart).toLocaleDateString()
+                    : '-'}{' '}
+                  to {(invoice.periodEnd || invoice.billingPeriodEnd)
+                    ? new Date(invoice.periodEnd || invoice.billingPeriodEnd).toLocaleDateString()
+                    : '-'}
                 </span>
               </p>
               <p>
@@ -302,27 +306,35 @@ export default function InvoiceDetail() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
-              {invoice.items && invoice.items.length > 0 ? (
-                invoice.items.map((item) => (
+              {(invoice.lineItems || invoice.items)?.length > 0 ? (
+                (invoice.lineItems || invoice.items).map((item) => {
+                  const hours = item.hours ?? (item.durationMinutes != null ? item.durationMinutes / 60.0 : 0);
+                  const rate = item.rate ?? item.hourlyRate ?? 0;
+                  const amount = item.amount ?? item.totalCost ?? 0;
+                  return (
                   <tr key={item.id} className="hover:bg-slate-50/50">
                     <td className="px-4 py-3.5">
                       <div className="font-bold text-slate-900">{item.equipmentName}</div>
-                      <div className="text-[11px] text-slate-400 font-mono">{item.equipmentCode}</div>
+                      <div className="text-[11px] text-slate-400 font-mono">
+                        {item.equipmentModel || item.equipmentCode || 'Lab Instrument'}
+                        {item.userName ? ` • ${item.userName}` : ''}
+                      </div>
                     </td>
                     <td className="px-4 py-3.5 font-mono text-slate-500">
-                      {item.bookingReference || 'Usage Record'}
+                      {item.bookingReference || (item.bookingId ? `BK-${item.bookingId}` : 'Usage Record')}
                     </td>
                     <td className="px-4 py-3.5 text-right font-medium">
-                      {(item.hours ?? 0).toFixed(1)} hrs
+                      {Number(hours).toFixed(2)} hrs
                     </td>
                     <td className="px-4 py-3.5 text-right text-slate-500">
-                      ${(item.rate ?? 0).toFixed(2)}
+                      ${Number(rate).toFixed(2)}
                     </td>
                     <td className="px-4 py-3.5 text-right font-bold text-slate-900">
-                      ${(item.amount ?? 0).toFixed(2)}
+                      ${Number(amount).toFixed(2)}
                     </td>
                   </tr>
-                ))
+                  );
+                })
               ) : (
                 <tr>
                   <td colSpan={5} className="px-4 py-8 text-center text-slate-400">

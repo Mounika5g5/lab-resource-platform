@@ -78,6 +78,7 @@ export default function MaintenanceSchedules() {
       setSubmitting(true);
       await createPreventiveSchedule({
         equipmentId: Number(formData.equipmentId),
+        repeatPeriodDays: Number(formData.frequencyDays),
         frequencyDays: Number(formData.frequencyDays),
         description: formData.description,
         nextDueDate: formData.nextDueDate,
@@ -101,7 +102,9 @@ export default function MaintenanceSchedules() {
     try {
       await updatePreventiveSchedule(schedule.id, {
         active: !schedule.active,
-        frequencyDays: schedule.frequencyDays,
+        equipmentId: schedule.equipmentId,
+        repeatPeriodDays: schedule.repeatPeriodDays || schedule.frequencyDays || 30,
+        frequencyDays: schedule.repeatPeriodDays || schedule.frequencyDays || 30,
         description: schedule.description,
         nextDueDate: schedule.nextDueDate,
       });
@@ -238,7 +241,7 @@ export default function MaintenanceSchedules() {
                 <tr key={item.id} className="hover:bg-slate-50/70 transition">
                   <td className="px-6 py-4">
                     <div className="font-bold text-slate-900">{item.equipmentName}</div>
-                    <div className="text-[11px] text-slate-400 font-mono">{item.equipmentCode}</div>
+                    <div className="text-[11px] text-slate-400 font-mono">{item.equipmentModel || item.equipmentCode || item.location}</div>
                     {item.description && (
                       <div className="text-[11px] text-slate-500 mt-1 line-clamp-1">
                         {item.description}
@@ -246,7 +249,7 @@ export default function MaintenanceSchedules() {
                     )}
                   </td>
                   <td className="px-6 py-4 font-semibold text-slate-800">
-                    Every {item.frequencyDays} days
+                    Every {item.repeatPeriodDays ?? item.frequencyDays} days
                   </td>
                   <td className="px-6 py-4 text-slate-500">
                     {item.lastCompletedDate

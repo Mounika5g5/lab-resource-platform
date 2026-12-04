@@ -500,6 +500,9 @@ public class WorkOrderService {
     public DowntimeSummaryDto getDowntimeSummary(String userEmail, Long equipmentId, LocalDate from, LocalDate to) {
         User user = getUserByEmail(userEmail);
         Long institutionId = user.getInstitution() != null ? user.getInstitution().getId() : null;
+        if (user.getRole() == Role.SYSTEM_ADMIN) {
+            institutionId = null;
+        }
 
         LocalDateTime start = (from != null) ? from.atStartOfDay() : LocalDate.now().minusDays(30).atStartOfDay();
         LocalDateTime end = (to != null) ? to.atTime(23, 59, 59) : LocalDateTime.now();
@@ -508,11 +511,12 @@ public class WorkOrderService {
                 ? workOrderRepository.findCompletedByEquipmentInPeriod(equipmentId, start, end)
                 : (institutionId != null)
                 ? workOrderRepository.findCompletedByInstitutionInPeriod(institutionId, start, end)
-                : workOrderRepository.findCompletedByEquipmentInPeriod(null, start, end);
+                : workOrderRepository.findAllCompletedInPeriod(start, end);
 
         long totalDowntimeMinutes = 0L;
         Map<Long, List<WorkOrder>> byEquipment = new HashMap<>();
         for (WorkOrder wo : completed) {
+            if (wo.getEquipment() == null) continue;
             long mins = (wo.getDowntimeMinutes() != null) ? wo.getDowntimeMinutes() : 0L;
             totalDowntimeMinutes += mins;
             byEquipment.computeIfAbsent(wo.getEquipment().getId(), k -> new ArrayList<>()).add(wo);
@@ -527,27 +531,39 @@ public class WorkOrderService {
         double lostPercentage = totalOpenHours > 0
                 ? Math.min(100.0, ((double) totalDowntimeMinutes / (double) totalOpenHours) * 100.0)
                 : 0.0;
+        double roundedPct = Math.round(lostPercentage * 10.0) / 10.0;
+        double totalDowntimeHrs = Math.round((totalDowntimeMinutes / 60.0) * 10.0) / 10.0;
+        double totalOpenHrs = Math.round((totalOpenHours / 60.0) * 10.0) / 10.0;
 
         List<DowntimeSummaryDto.EquipmentDowntimeDto> breakdown = new ArrayList<>();
         for (Map.Entry<Long, List<WorkOrder>> entry : byEquipment.entrySet()) {
             List<WorkOrder> list = entry.getValue();
             Equipment eq = list.get(0).getEquipment();
             long eqDowntime = list.stream().mapToLong(w -> w.getDowntimeMinutes() != null ? w.getDowntimeMinutes() : 0L).sum();
+            double eqHours = Math.round((eqDowntime / 60.0) * 10.0) / 10.0;
+            String deptName = eq.getDepartment() != null ? eq.getDepartment().getName() : "General";
 
             breakdown.add(DowntimeSummaryDto.EquipmentDowntimeDto.builder()
                     .equipmentId(eq.getId())
                     .equipmentName(eq.getName())
+                    .equipmentCode(eq.getAssetTag())
                     .equipmentModel(eq.getModelNumber())
+                    .departmentName(deptName)
                     .downtimeMinutes(eqDowntime)
+                    .totalDowntimeHours(eqHours)
+                    .openHoursLost(eqHours)
                     .incidentCount(list.size())
-                    .currentStatus(eq.getStatus().name())
+                    .currentStatus(eq.getStatus() != null ? eq.getStatus().name() : "UNKNOWN")
                     .build());
         }
 
         return DowntimeSummaryDto.builder()
                 .totalDowntimeMinutes(totalDowntimeMinutes)
+                .totalDowntimeHours(totalDowntimeHrs)
                 .totalOpenHoursMinutes(totalOpenHours)
-                .openHoursLostPercentage(Math.round(lostPercentage * 10.0) / 10.0)
+                .openHoursDowntimeHours(totalDowntimeHrs)
+                .openHoursLostPercentage(roundedPct)
+                .percentOpenHoursLost(roundedPct)
                 .totalIncidents(completed.size())
                 .equipmentBreakdown(breakdown)
                 .build();

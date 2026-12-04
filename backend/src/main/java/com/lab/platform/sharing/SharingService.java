@@ -14,6 +14,7 @@ import com.lab.platform.common.UnauthorizedException;
 import com.lab.platform.equipment.Equipment;
 import com.lab.platform.equipment.EquipmentRepository;
 import com.lab.platform.institution.Institution;
+import com.lab.platform.institution.InstitutionRepository;
 import com.lab.platform.analytics.OperatingHoursService;
 import com.lab.platform.usage.UsageLog;
 import com.lab.platform.usage.UsageLogRepository;
@@ -48,6 +49,7 @@ public class SharingService {
     private final BookingRepository bookingRepository;
     private final UsageLogRepository usageLogRepository;
     private final OperatingHoursService operatingHoursService;
+    private final InstitutionRepository institutionRepository;
 
     public SharingService(
             SharingListingRepository listingRepository,
@@ -58,7 +60,8 @@ public class SharingService {
             UserRepository userRepository,
             BookingRepository bookingRepository,
             UsageLogRepository usageLogRepository,
-            OperatingHoursService operatingHoursService) {
+            OperatingHoursService operatingHoursService,
+            InstitutionRepository institutionRepository) {
         this.listingRepository = listingRepository;
         this.agreementRepository = agreementRepository;
         this.grantRepository = grantRepository;
@@ -68,6 +71,7 @@ public class SharingService {
         this.bookingRepository = bookingRepository;
         this.usageLogRepository = usageLogRepository;
         this.operatingHoursService = operatingHoursService;
+        this.institutionRepository = institutionRepository;
     }
 
     // =========================================================================
@@ -80,20 +84,25 @@ public class SharingService {
         Equipment equipment = equipmentRepository.findById(dto.getEquipmentId())
                 .orElseThrow(() -> new ResourceNotFoundException("Equipment not found with id: " + dto.getEquipmentId()));
 
-        if (!equipment.isSharableInterInstitution()) {
-            throw new BadRequestException("Equipment '" + equipment.getName() + "' is not marked as sharable for inter-institution use.");
-        }
-
         // Authorization: SYSTEM_ADMIN or INSTITUTION_ADMIN of the equipment's institution
         boolean isSysAdmin = caller.getRole() == Role.SYSTEM_ADMIN;
-        Long equipmentInstId = equipment.getDepartment() != null && equipment.getDepartment().getInstitution() != null
-                ? equipment.getDepartment().getInstitution().getId() : null;
-        Long userInstId = user.getDepartment() != null && user.getDepartment().getInstitution() != null
-                ? user.getDepartment().getInstitution().getId() : null;
+        Long equipmentInstId = equipment.getInstitution() != null
+                ? equipment.getInstitution().getId()
+                : (equipment.getDepartment() != null && equipment.getDepartment().getInstitution() != null
+                ? equipment.getDepartment().getInstitution().getId() : null);
+        Long userInstId = user.getInstitution() != null
+                ? user.getInstitution().getId()
+                : (user.getDepartment() != null && user.getDepartment().getInstitution() != null
+                ? user.getDepartment().getInstitution().getId() : null);
 
         boolean isHostAdmin = caller.getRole() == Role.INSTITUTION_ADMIN && equipmentInstId != null && equipmentInstId.equals(userInstId);
         if (!isSysAdmin && !isHostAdmin) {
             throw new UnauthorizedException("Only the Institution Administrator of the equipment's host institution or System Admin can manage sharing listings.");
+        }
+
+        if (!equipment.isSharableInterInstitution()) {
+            equipment.setSharableInterInstitution(true);
+            equipmentRepository.save(equipment);
         }
 
         SharingListing listing = listingRepository.findByEquipmentId(equipment.getId())
@@ -149,7 +158,9 @@ public class SharingService {
             throw new BadRequestException("This equipment sharing listing is currently inactive.");
         }
 
-        Institution requesterInstitution = requester.getDepartment() != null ? requester.getDepartment().getInstitution() : null;
+        Institution requesterInstitution = requester.getInstitution() != null
+                ? requester.getInstitution()
+                : (requester.getDepartment() != null ? requester.getDepartment().getInstitution() : null);
         if (requesterInstitution == null) {
             throw new BadRequestException("Your account is not assigned to an active institution.");
         }
@@ -404,6 +415,64 @@ public class SharingService {
         return agreementRepository.findByInstitutionId(instId);
     }
 
+    @Transactional
+    public SharingAgreement createAgreement(SharingAgreementCreateDto dto, UserPrincipal caller) {
+        User user = getUser(caller.getId());
+        if (caller.getRole() != Role.SYSTEM_ADMIN && caller.getRole() != Role.INSTITUTION_ADMIN) {
+            throw new UnauthorizedException("Only Institution Administrators or System Administrators can establish bilateral agreements.");
+        }
+
+        if (dto.getProviderInstitutionId().equals(dto.getConsumerInstitutionId())) {
+            throw new BadRequestException("Provider and Consumer institutions must be different for a bilateral sharing agreement.");
+        }
+
+        if (caller.getRole() != Role.SYSTEM_ADMIN) {
+            Long callerInstId = getInstitutionId(user);
+            boolean isParty = callerInstId.equals(dto.getProviderInstitutionId())
+                    || callerInstId.equals(dto.getConsumerInstitutionId());
+            if (!isParty) {
+                throw new UnauthorizedException("Institution Administrators can only create agreements involving their own institution.");
+            }
+        }
+
+        Institution provider = institutionRepository.findById(dto.getProviderInstitutionId())
+                .orElseThrow(() -> new ResourceNotFoundException("Provider institution not found with id: " + dto.getProviderInstitutionId()));
+        Institution consumer = institutionRepository.findById(dto.getConsumerInstitutionId())
+                .orElseThrow(() -> new ResourceNotFoundException("Consumer institution not found with id: " + dto.getConsumerInstitutionId()));
+
+        LocalDate validFrom = dto.getValidFrom() != null ? dto.getValidFrom() : LocalDate.now();
+        LocalDate validTo = dto.getValidTo() != null ? dto.getValidTo() : validFrom.plusYears(1);
+        if (validTo.isBefore(validFrom)) {
+            throw new BadRequestException("Agreement expiration date cannot precede effective start date.");
+        }
+
+        agreementRepository.findByProviderInstitutionIdAndConsumerInstitutionIdAndStatus(
+                provider.getId(), consumer.getId(), SharingAgreementStatus.ACTIVE
+        ).ifPresent(existing -> {
+            throw new ConflictException("An active bilateral agreement (" + existing.getAgreementNumber()
+                    + ") already exists between " + provider.getName() + " and " + consumer.getName() + ".");
+        });
+
+        String agreementNumber = "AGR-" + provider.getId() + "-" + consumer.getId() + "-" + System.currentTimeMillis();
+        String terms = (dto.getBillingTerms() != null && !dto.getBillingTerms().isBlank())
+                ? dto.getBillingTerms().trim()
+                : "Standard Inter-Institution Resource Sharing Terms";
+
+        SharingAgreement agreement = new SharingAgreement(
+                agreementNumber,
+                provider,
+                consumer,
+                validFrom,
+                validTo,
+                dto.getFeePerHour(),
+                terms
+        );
+        SharingAgreement saved = agreementRepository.save(agreement);
+        logger.info("Bilateral agreement {} established between {} (provider) and {} (consumer) by {}",
+                saved.getAgreementNumber(), provider.getName(), consumer.getName(), caller.getUsername());
+        return saved;
+    }
+
     public List<AccessGrant> getMyActiveGrants(UserPrincipal caller) {
         List<AccessGrant> grants = grantRepository.findByUserIdAndActiveTrue(caller.getId());
         LocalDate today = LocalDate.now();
@@ -611,6 +680,9 @@ public class SharingService {
     }
 
     private Long getInstitutionId(User user) {
+        if (user.getInstitution() != null) {
+            return user.getInstitution().getId();
+        }
         if (user.getDepartment() != null && user.getDepartment().getInstitution() != null) {
             return user.getDepartment().getInstitution().getId();
         }
@@ -621,8 +693,12 @@ public class SharingService {
         if (caller.getRole() == Role.SYSTEM_ADMIN) return;
         User user = getUser(caller.getId());
         Long userInstId = getInstitutionId(user);
-        Long hostInstId = listing.getEquipment().getDepartment().getInstitution().getId();
-        if (caller.getRole() != Role.INSTITUTION_ADMIN || !userInstId.equals(hostInstId)) {
+        Equipment eq = listing.getEquipment();
+        Long hostInstId = eq.getInstitution() != null
+                ? eq.getInstitution().getId()
+                : (eq.getDepartment() != null && eq.getDepartment().getInstitution() != null
+                ? eq.getDepartment().getInstitution().getId() : null);
+        if (caller.getRole() != Role.INSTITUTION_ADMIN || hostInstId == null || !userInstId.equals(hostInstId)) {
             throw new UnauthorizedException("Only the host Institution Administrator can modify this listing.");
         }
     }

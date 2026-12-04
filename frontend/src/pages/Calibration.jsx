@@ -115,11 +115,12 @@ export default function Calibration() {
   };
 
   const handleDownloadCertificate = async (record) => {
-    if (!record.certificateDocumentPath) return;
+    const filePath = record.certificateUrl || record.certificateDocumentPath;
+    if (!filePath) return;
     try {
       const tokenRes = await getDownloadToken(
-        record.certificateDocumentPath,
-        `Calibration_Cert_${record.equipmentCode || record.equipmentName}.pdf`,
+        filePath,
+        `Calibration_Cert_${record.assetTag || record.equipmentCode || record.equipmentName}.pdf`,
         'application/pdf'
       );
       const token = typeof tokenRes === 'string' ? tokenRes : tokenRes.token || tokenRes.data;
@@ -255,23 +256,26 @@ export default function Calibration() {
                 <span>Upcoming Expirations Requiring Immediate Scheduling</span>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                {overview.upcomingExpirations.map((exp) => (
+                {overview.upcomingExpirations.map((exp, idx) => {
+                  const dueStr = exp.nextDueDate || exp.expirationDate;
+                  return (
                   <div
-                    key={exp.id}
+                    key={exp.id || exp.equipmentId || idx}
                     className="p-3 bg-white rounded-xl border border-amber-200/70 shadow-sm flex items-center justify-between text-xs"
                   >
                     <div>
                       <div className="font-bold text-slate-900">{exp.equipmentName}</div>
-                      <div className="text-[11px] text-slate-400 font-mono">{exp.equipmentCode}</div>
+                      <div className="text-[11px] text-slate-400 font-mono">{exp.assetTag || exp.equipmentCode}</div>
                     </div>
                     <div className="text-right">
                       <span className="text-[11px] font-semibold text-rose-600 block">
-                        Expires {new Date(exp.expirationDate).toLocaleDateString()}
+                        Expires {dueStr ? new Date(dueStr).toLocaleDateString() : 'N/A'}
                       </span>
-                      {getStatusBadge(exp.state)}
+                      {getStatusBadge(exp.status || exp.state)}
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}
@@ -298,27 +302,33 @@ export default function Calibration() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700">
-                  {records.map((rec) => (
+                  {records.map((rec) => {
+                    const dueDate = rec.nextDueDate || rec.expirationDate;
+                    const performer = rec.performedBy || rec.calibratedBy;
+                    const noteText = rec.notes || rec.certificateNotes;
+                    const certPath = rec.certificateUrl || rec.certificateDocumentPath;
+                    const statusVal = rec.status || rec.state;
+                    return (
                     <tr key={rec.id} className="hover:bg-slate-50/70 transition">
                       <td className="px-6 py-4">
                         <span className="font-bold text-slate-900 block">{rec.equipmentName}</span>
-                        <span className="text-[11px] text-slate-400 font-mono">{rec.equipmentCode}</span>
-                        {rec.certificateNotes && (
+                        <span className="text-[11px] text-slate-400 font-mono">{rec.assetTag || rec.equipmentCode || rec.equipmentModel}</span>
+                        {noteText && (
                           <span className="text-[11px] text-slate-500 mt-1 block line-clamp-1">
-                            {rec.certificateNotes}
+                            {noteText}
                           </span>
                         )}
                       </td>
                       <td className="px-6 py-4 text-slate-600">
-                        {new Date(rec.calibrationDate).toLocaleDateString()}
+                        {rec.calibrationDate ? new Date(rec.calibrationDate).toLocaleDateString() : 'N/A'}
                       </td>
                       <td className="px-6 py-4 font-semibold text-slate-900">
-                        {new Date(rec.expirationDate).toLocaleDateString()}
+                        {dueDate ? new Date(dueDate).toLocaleDateString() : 'N/A'}
                       </td>
-                      <td className="px-6 py-4 text-slate-700">{rec.calibratedBy || 'N/A'}</td>
-                      <td className="px-6 py-4">{getStatusBadge(rec.state)}</td>
+                      <td className="px-6 py-4 text-slate-700">{performer || 'N/A'}</td>
+                      <td className="px-6 py-4">{getStatusBadge(statusVal)}</td>
                       <td className="px-6 py-4 text-right">
-                        {rec.certificateDocumentPath ? (
+                        {certPath ? (
                           <button
                             onClick={() => handleDownloadCertificate(rec)}
                             className="inline-flex items-center gap-1.5 px-3 py-1 bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200 rounded-lg text-xs font-semibold transition"
@@ -330,7 +340,8 @@ export default function Calibration() {
                         )}
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             ) : (

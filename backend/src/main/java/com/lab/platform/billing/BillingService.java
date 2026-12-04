@@ -146,20 +146,21 @@ public class BillingService {
         verifyManagerOrAdmin(user);
 
         Long institutionId = user.getInstitution() != null ? user.getInstitution().getId() : null;
+        if (user.getRole() == Role.SYSTEM_ADMIN) {
+            institutionId = null;
+        }
         LocalDateTime start = from != null ? from.atStartOfDay() : LocalDate.now().minusDays(30).atStartOfDay();
         LocalDateTime end = to != null ? to.atTime(23, 59, 59) : LocalDateTime.now();
 
         List<UsageCharge> charges = (institutionId != null)
                 ? chargeRepository.findByInstitutionInPeriod(institutionId, start, end)
                 : chargeRepository.findAll().stream()
-                .filter(c -> !c.getCreatedAt().isBefore(start) && !c.getCreatedAt().isAfter(end))
+                .filter(c -> c.getCreatedAt() == null || (!c.getCreatedAt().isBefore(start) && !c.getCreatedAt().isAfter(end)))
                 .toList();
 
         List<WorkOrder> completedWo = (institutionId != null)
                 ? workOrderRepository.findCompletedByInstitutionInPeriod(institutionId, start, end)
-                : workOrderRepository.findAll().stream()
-                .filter(w -> w.getActualEndDate() != null && !w.getActualEndDate().isBefore(start) && !w.getActualEndDate().isAfter(end))
-                .toList();
+                : workOrderRepository.findAllCompletedInPeriod(start, end);
 
         BigDecimal totalUsageRevenue = charges.stream()
                 .map(UsageCharge::getTotalCost)
@@ -175,12 +176,16 @@ public class BillingService {
 
         // Department allocation
         Map<Long, BigDecimal> departmentSpend = new HashMap<>();
+        Map<Long, Long> departmentMinutes = new HashMap<>();
         Map<Long, String> departmentNames = new HashMap<>();
 
         for (UsageCharge c : charges) {
             if (c.getDepartment() != null) {
                 Long deptId = c.getDepartment().getId();
-                departmentSpend.put(deptId, departmentSpend.getOrDefault(deptId, BigDecimal.ZERO).add(c.getTotalCost()));
+                BigDecimal cost = c.getTotalCost() != null ? c.getTotalCost() : BigDecimal.ZERO;
+                long mins = c.getDurationMinutes() != null ? c.getDurationMinutes() : 0L;
+                departmentSpend.put(deptId, departmentSpend.getOrDefault(deptId, BigDecimal.ZERO).add(cost));
+                departmentMinutes.put(deptId, departmentMinutes.getOrDefault(deptId, 0L) + mins);
                 departmentNames.put(deptId, c.getDepartment().getName());
             }
         }
@@ -190,11 +195,15 @@ public class BillingService {
             double pct = totalUsageRevenue.compareTo(BigDecimal.ZERO) > 0
                     ? entry.getValue().divide(totalUsageRevenue, 4, RoundingMode.HALF_UP).doubleValue() * 100.0
                     : 0.0;
+            double roundedPct = Math.round(pct * 10.0) / 10.0;
+            double hours = Math.round((departmentMinutes.getOrDefault(entry.getKey(), 0L) / 60.0) * 10.0) / 10.0;
             allocations.add(CostOverviewDto.DepartmentAllocationDto.builder()
                     .departmentId(entry.getKey())
                     .departmentName(departmentNames.get(entry.getKey()))
+                    .hoursLogged(hours)
                     .totalSpend(entry.getValue())
-                    .percentageOfTotal(Math.round(pct * 10.0) / 10.0)
+                    .percentageOfTotal(roundedPct)
+                    .percentOfTotal(roundedPct)
                     .build());
         }
 
@@ -202,18 +211,24 @@ public class BillingService {
         Map<Long, BigDecimal> eqRevenue = new HashMap<>();
         Map<Long, BigDecimal> eqMaint = new HashMap<>();
         Map<Long, String> eqNames = new HashMap<>();
+        Map<Long, String> eqCodes = new HashMap<>();
 
         for (UsageCharge c : charges) {
+            if (c.getEquipment() == null) continue;
             Long eqId = c.getEquipment().getId();
-            eqRevenue.put(eqId, eqRevenue.getOrDefault(eqId, BigDecimal.ZERO).add(c.getTotalCost()));
+            BigDecimal cost = c.getTotalCost() != null ? c.getTotalCost() : BigDecimal.ZERO;
+            eqRevenue.put(eqId, eqRevenue.getOrDefault(eqId, BigDecimal.ZERO).add(cost));
             eqNames.put(eqId, c.getEquipment().getName());
+            eqCodes.put(eqId, c.getEquipment().getAssetTag());
         }
 
         for (WorkOrder wo : completedWo) {
+            if (wo.getEquipment() == null) continue;
             Long eqId = wo.getEquipment().getId();
             BigDecimal cost = wo.getCost() != null ? wo.getCost() : BigDecimal.ZERO;
             eqMaint.put(eqId, eqMaint.getOrDefault(eqId, BigDecimal.ZERO).add(cost));
             eqNames.put(eqId, wo.getEquipment().getName());
+            eqCodes.put(eqId, wo.getEquipment().getAssetTag());
         }
 
         Set<Long> allEqIds = new HashSet<>(eqRevenue.keySet());
@@ -223,12 +238,15 @@ public class BillingService {
         for (Long eqId : allEqIds) {
             BigDecimal rev = eqRevenue.getOrDefault(eqId, BigDecimal.ZERO);
             BigDecimal maint = eqMaint.getOrDefault(eqId, BigDecimal.ZERO);
+            BigDecimal net = rev.subtract(maint);
             equipmentCosts.add(CostOverviewDto.EquipmentCostDto.builder()
                     .equipmentId(eqId)
                     .equipmentName(eqNames.get(eqId))
+                    .equipmentCode(eqCodes.get(eqId))
                     .usageRevenue(rev)
                     .maintenanceCost(maint)
-                    .netReturn(rev.subtract(maint))
+                    .netReturn(net)
+                    .netProfit(net)
                     .build());
         }
 
@@ -237,7 +255,9 @@ public class BillingService {
                 .totalMaintenanceCost(totalMaintenanceCost)
                 .netBalance(netBalance)
                 .departmentAllocations(allocations)
+                .departmentBreakdown(allocations)
                 .equipmentCosts(equipmentCosts)
+                .equipmentRoi(equipmentCosts)
                 .build();
     }
 

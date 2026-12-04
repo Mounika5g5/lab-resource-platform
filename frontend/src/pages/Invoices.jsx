@@ -13,7 +13,7 @@ import {
   Calendar,
   Building,
 } from 'lucide-react';
-import { getInvoices, generateDraftInvoice } from '../api/billingApi';
+import { getInvoices, generateDraftInvoice, getCharges } from '../api/billingApi';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { canManageBilling, canGenerateInvoices } from '../utils/roleHelper';
@@ -21,6 +21,7 @@ import { canManageBilling, canGenerateInvoices } from '../utils/roleHelper';
 export default function Invoices() {
   const { user } = useAuth();
   const [invoices, setInvoices] = useState([]);
+  const [unbilledCharges, setUnbilledCharges] = useState([]);
   const [departments, setDepartments] = useState([]);
   const [equipmentList, setEquipmentList] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -29,19 +30,31 @@ export default function Invoices() {
   const [statusFilter, setStatusFilter] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
 
+  // Smart defaults: 1st of current month -> today
+  const getDefaultPeriod = () => {
+    const now = new Date();
+    const first = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10);
+    const today = now.toISOString().slice(0, 10);
+    return { first, today };
+  };
+
   // Generate Draft Modal
   const [showGenerateModal, setShowGenerateModal] = useState(false);
   const [generating, setGenerating] = useState(false);
-  const [generateForm, setGenerateForm] = useState({
-    departmentId: '',
-    equipmentId: '',
-    periodStart: '',
-    periodEnd: '',
-    dueDate: '',
+  const [generateForm, setGenerateForm] = useState(() => {
+    const { first, today } = getDefaultPeriod();
+    return {
+      departmentId: '',
+      equipmentId: '',
+      periodStart: first,
+      periodEnd: today,
+      dueDate: '',
+    };
   });
 
   useEffect(() => {
     fetchInvoices();
+    fetchUnbilledCharges();
     fetchDepartments();
     fetchEquipment();
   }, [statusFilter]);
@@ -61,9 +74,18 @@ export default function Invoices() {
     }
   };
 
+  const fetchUnbilledCharges = async () => {
+    try {
+      const res = await getCharges({ billed: false, size: 50 });
+      setUnbilledCharges(res?.content || (Array.isArray(res) ? res : []));
+    } catch (err) {
+      console.warn('Could not fetch unbilled charges preview', err);
+    }
+  };
+
   const fetchDepartments = async () => {
     try {
-      const res = await api.get('/departments');
+      const res = await api.get('/institutions/departments');
       setDepartments(Array.isArray(res) ? res : res?.data || []);
     } catch (err) {
       console.error('Failed to load departments', err);
@@ -96,14 +118,16 @@ export default function Invoices() {
       });
 
       setShowGenerateModal(false);
+      const { first, today } = getDefaultPeriod();
       setGenerateForm({
         departmentId: '',
         equipmentId: '',
-        periodStart: '',
-        periodEnd: '',
+        periodStart: first,
+        periodEnd: today,
         dueDate: '',
       });
       fetchInvoices();
+      fetchUnbilledCharges();
     } catch (err) {
       alert(err.message || 'Failed to generate invoice.');
     } finally {
@@ -175,6 +199,45 @@ export default function Invoices() {
         )}
       </div>
 
+      {/* How Invoicing Works + Unbilled Usage Charges Banner */}
+      <div className="bg-gradient-to-r from-teal-50 via-white to-indigo-50 border border-teal-200/80 rounded-2xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-sm">
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-2">
+            <span className="px-2.5 py-0.5 rounded-full bg-teal-100 text-teal-800 text-[11px] font-bold uppercase tracking-wider">
+              3-Step Billing Workflow
+            </span>
+            <span className="text-xs font-bold text-slate-700">
+              {unbilledCharges.length} unbilled usage {unbilledCharges.length === 1 ? 'charge' : 'charges'} waiting
+            </span>
+          </div>
+          <p className="text-xs text-slate-600 leading-relaxed">
+            <strong>1.</strong> Researchers complete sessions (<em>Check Out</em>) → usage charges are automatically logged.{' '}
+            <strong>2.</strong> Click <strong>Generate Invoice Draft</strong> to bundle a department&apos;s unbilled charges for a period.{' '}
+            <strong>3.</strong> Click <strong>View</strong> on any Draft to <strong>Issue</strong>, <strong>Mark Paid</strong>, or <strong>Download PDF</strong>.
+          </p>
+        </div>
+
+        {canGenerateInvoices(user) && unbilledCharges.length > 0 && (
+          <button
+            onClick={() => {
+              const sample = unbilledCharges[0];
+              const { first, today } = getDefaultPeriod();
+              setGenerateForm({
+                departmentId: sample.departmentId ? String(sample.departmentId) : '',
+                equipmentId: '',
+                periodStart: first,
+                periodEnd: today,
+                dueDate: '',
+              });
+              setShowGenerateModal(true);
+            }}
+            className="px-4 py-2 bg-teal-700 hover:bg-teal-800 text-white rounded-xl text-xs font-bold shadow-sm transition whitespace-nowrap self-start lg:self-center"
+          >
+            Invoice {unbilledCharges[0]?.departmentName || 'Unbilled'} Charges
+          </button>
+        )}
+      </div>
+
       {/* Filter and Search Bar */}
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
@@ -236,11 +299,15 @@ export default function Invoices() {
                     {inv.invoiceNumber}
                   </td>
                   <td className="px-6 py-4 font-semibold text-slate-800">
-                    {inv.departmentName}
+                    {inv.departmentName || 'All Departments'}
                   </td>
                   <td className="px-6 py-4 text-slate-500">
-                    {inv.billingPeriodStart ? new Date(inv.billingPeriodStart).toLocaleDateString() : ''}{' '}
-                    - {inv.billingPeriodEnd ? new Date(inv.billingPeriodEnd).toLocaleDateString() : ''}
+                    {(inv.periodStart || inv.billingPeriodStart)
+                      ? new Date(inv.periodStart || inv.billingPeriodStart).toLocaleDateString()
+                      : '-'}{' '}
+                    - {(inv.periodEnd || inv.billingPeriodEnd)
+                      ? new Date(inv.periodEnd || inv.billingPeriodEnd).toLocaleDateString()
+                      : '-'}
                   </td>
                   <td className="px-6 py-4 text-right font-black text-slate-900">
                     ${(inv.totalAmount ?? 0).toFixed(2)}

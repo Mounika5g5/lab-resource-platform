@@ -10,6 +10,7 @@ import com.lab.platform.booking.BookingStatus;
 import com.lab.platform.booking.ReleasedTimeEvent;
 import com.lab.platform.common.BadRequestException;
 import com.lab.platform.common.ResourceNotFoundException;
+import com.lab.platform.common.TimeZoneUtils;
 import com.lab.platform.common.UnauthorizedException;
 import com.lab.platform.equipment.Equipment;
 import com.lab.platform.equipment.EquipmentRepository;
@@ -17,6 +18,7 @@ import com.lab.platform.equipment.EquipmentService;
 import com.lab.platform.equipment.EquipmentStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -41,6 +43,9 @@ public class UsageService {
     private final ApplicationEventPublisher eventPublisher;
     private final com.lab.platform.sharing.SharingAgreementRepository agreementRepository;
     private final com.lab.platform.billing.BillingService billingService;
+
+    @Value("${app.timezone:Asia/Kolkata}")
+    private String platformTimezone;
 
     public UsageService(UsageLogRepository usageLogRepository,
                         BookingRepository bookingRepository,
@@ -69,6 +74,11 @@ public class UsageService {
      */
     @Transactional
     public Booking checkIn(Long bookingId, UserPrincipal caller) {
+        return checkIn(bookingId, caller, null);
+    }
+
+    @Transactional
+    public Booking checkIn(Long bookingId, UserPrincipal caller, String callerTimezone) {
         Booking booking = bookingRepository.findById(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking not found with id: " + bookingId));
 
@@ -84,7 +94,7 @@ public class UsageService {
             throw new BadRequestException("Only CONFIRMED bookings can be checked in. Current status: " + booking.getStatus());
         }
 
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = TimeZoneUtils.nowInZone(callerTimezone, platformTimezone);
         LocalDateTime allowedStart = booking.getStartTime().minusMinutes(15);
         if (now.isBefore(allowedStart)) {
             throw new BadRequestException("Check-in opens 15 minutes before the scheduled booking time (at " + allowedStart + ").");
@@ -136,6 +146,11 @@ public class UsageService {
      */
     @Transactional
     public Booking checkOut(Long bookingId, UserPrincipal caller) {
+        return checkOut(bookingId, caller, null);
+    }
+
+    @Transactional
+    public Booking checkOut(Long bookingId, UserPrincipal caller, String callerTimezone) {
         Booking booking = bookingRepository.findById(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking not found with id: " + bookingId));
 
@@ -147,7 +162,7 @@ public class UsageService {
             throw new BadRequestException("Only active IN_USE bookings can be checked out. Current status: " + booking.getStatus());
         }
 
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = TimeZoneUtils.nowInZone(callerTimezone, platformTimezone);
         Equipment equipment = booking.getEquipment();
 
         // 1. Update Booking status to COMPLETED

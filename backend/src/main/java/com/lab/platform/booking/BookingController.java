@@ -102,8 +102,9 @@ public class BookingController {
     @PostMapping("/{id}/shift-to-now")
     public ResponseEntity<ApiResponse<Booking>> shiftToNow(
             @PathVariable Long id,
+            @RequestHeader(value = "X-Timezone", required = false) String timezone,
             @AuthenticationPrincipal UserDetails userDetails) {
-        Booking booking = bookingService.shiftToCurrentTime(id, userDetails.getUsername());
+        Booking booking = bookingService.shiftToCurrentTime(id, userDetails.getUsername(), timezone);
         return ResponseEntity.ok(ApiResponse.ok("Booking shifted to current window for live Check-In demo.", booking));
     }
 

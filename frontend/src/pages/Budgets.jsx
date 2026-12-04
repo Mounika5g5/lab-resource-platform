@@ -54,7 +54,7 @@ export default function Budgets() {
 
   const fetchDepartments = async () => {
     try {
-      const res = await api.get('/departments');
+      const res = await api.get('/institutions/departments');
       setDepartments(Array.isArray(res) ? res : res?.data || []);
     } catch (err) {
       console.error('Failed to load departments', err);

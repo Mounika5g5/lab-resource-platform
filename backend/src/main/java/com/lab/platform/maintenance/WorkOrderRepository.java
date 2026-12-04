@@ -1,19 +1,22 @@
 package com.lab.platform.maintenance;
 
+import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
 @Repository
-public interface WorkOrderRepository extends JpaRepository<WorkOrder, Long> {
+public interface WorkOrderRepository extends JpaRepository<WorkOrder, Long>, JpaSpecificationExecutor<WorkOrder> {
 
     Optional<WorkOrder> findByWorkOrderNumber(String workOrderNumber);
 
@@ -25,68 +28,110 @@ public interface WorkOrderRepository extends JpaRepository<WorkOrder, Long> {
 
     List<WorkOrder> findByPreventiveScheduleIdAndStatusIn(Long scheduleId, Collection<WorkOrderStatus> statuses);
 
-    @Query("SELECT wo FROM WorkOrder wo WHERE wo.equipment.institution.id = :institutionId " +
-           "AND (:status IS NULL OR wo.status = :status) " +
-           "AND (:type IS NULL OR wo.type = :type) " +
-           "AND (:priority IS NULL OR wo.priority = :priority) " +
-           "AND (:equipmentId IS NULL OR wo.equipment.id = :equipmentId) " +
-           "AND (:technicianId IS NULL OR (wo.assignedTechnician IS NOT NULL AND wo.assignedTechnician.id = :technicianId))")
-    Page<WorkOrder> findFiltered(
-            @Param("institutionId") Long institutionId,
-            @Param("status") WorkOrderStatus status,
-            @Param("type") WorkOrderType type,
-            @Param("priority") MaintenancePriority priority,
-            @Param("equipmentId") Long equipmentId,
-            @Param("technicianId") Long technicianId,
+    default Page<WorkOrder> findFiltered(
+            Long institutionId,
+            WorkOrderStatus status,
+            WorkOrderType type,
+            MaintenancePriority priority,
+            Long equipmentId,
+            Long technicianId,
             Pageable pageable
-    );
+    ) {
+        Specification<WorkOrder> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (institutionId != null) {
+                predicates.add(cb.equal(root.get("equipment").get("institution").get("id"), institutionId));
+            }
+            if (status != null) {
+                predicates.add(cb.equal(root.get("status"), status));
+            }
+            if (type != null) {
+                predicates.add(cb.equal(root.get("type"), type));
+            }
+            if (priority != null) {
+                predicates.add(cb.equal(root.get("priority"), priority));
+            }
+            if (equipmentId != null) {
+                predicates.add(cb.equal(root.get("equipment").get("id"), equipmentId));
+            }
+            if (technicianId != null) {
+                predicates.add(cb.equal(root.get("assignedTechnician").get("id"), technicianId));
+            }
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+        return findAll(spec, pageable);
+    }
 
-    @Query("SELECT wo FROM WorkOrder wo WHERE (:status IS NULL OR wo.status = :status) " +
-           "AND (:type IS NULL OR wo.type = :type) " +
-           "AND (:priority IS NULL OR wo.priority = :priority) " +
-           "AND (:equipmentId IS NULL OR wo.equipment.id = :equipmentId) " +
-           "AND (:technicianId IS NULL OR (wo.assignedTechnician IS NOT NULL AND wo.assignedTechnician.id = :technicianId))")
-    Page<WorkOrder> findAllFiltered(
-            @Param("status") WorkOrderStatus status,
-            @Param("type") WorkOrderType type,
-            @Param("priority") MaintenancePriority priority,
-            @Param("equipmentId") Long equipmentId,
-            @Param("technicianId") Long technicianId,
+    default Page<WorkOrder> findAllFiltered(
+            WorkOrderStatus status,
+            WorkOrderType type,
+            MaintenancePriority priority,
+            Long equipmentId,
+            Long technicianId,
             Pageable pageable
-    );
+    ) {
+        return findFiltered(null, status, type, priority, equipmentId, technicianId, pageable);
+    }
 
     List<WorkOrder> findByEquipmentIdAndStatusOrderByActualEndDateDesc(Long equipmentId, WorkOrderStatus status);
 
-    @Query("SELECT wo FROM WorkOrder wo WHERE wo.equipment.id = :equipmentId " +
-           "AND wo.status = 'COMPLETED' " +
-           "AND (:start IS NULL OR wo.actualEndDate >= :start) " +
-           "AND (:end IS NULL OR wo.actualStartDate <= :end) " +
-           "ORDER BY wo.actualEndDate DESC")
-    List<WorkOrder> findCompletedByEquipmentInPeriod(
-            @Param("equipmentId") Long equipmentId,
-            @Param("start") LocalDateTime start,
-            @Param("end") LocalDateTime end
-    );
+    default List<WorkOrder> findCompletedByEquipmentInPeriod(
+            Long equipmentId,
+            LocalDateTime start,
+            LocalDateTime end
+    ) {
+        return findCompletedByScopeInPeriod(null, null, equipmentId, start, end);
+    }
 
-    @Query("SELECT wo FROM WorkOrder wo WHERE wo.equipment.institution.id = :institutionId " +
-           "AND wo.status = 'COMPLETED' " +
-           "AND (:start IS NULL OR wo.actualEndDate >= :start) " +
-           "AND (:end IS NULL OR wo.actualStartDate <= :end)")
-    List<WorkOrder> findCompletedByInstitutionInPeriod(
-            @Param("institutionId") Long institutionId,
-            @Param("start") LocalDateTime start,
-            @Param("end") LocalDateTime end
-    );
+    default List<WorkOrder> findCompletedByInstitutionInPeriod(
+            Long institutionId,
+            LocalDateTime start,
+            LocalDateTime end
+    ) {
+        return findCompletedByScopeInPeriod(institutionId, null, null, start, end);
+    }
 
-    @Query("SELECT wo FROM WorkOrder wo WHERE wo.equipment.department.id = :departmentId " +
-           "AND wo.status = 'COMPLETED' " +
-           "AND (:start IS NULL OR wo.actualEndDate >= :start) " +
-           "AND (:end IS NULL OR wo.actualStartDate <= :end)")
-    List<WorkOrder> findCompletedByDepartmentInPeriod(
-            @Param("departmentId") Long departmentId,
-            @Param("start") LocalDateTime start,
-            @Param("end") LocalDateTime end
-    );
+    default List<WorkOrder> findCompletedByDepartmentInPeriod(
+            Long departmentId,
+            LocalDateTime start,
+            LocalDateTime end
+    ) {
+        return findCompletedByScopeInPeriod(null, departmentId, null, start, end);
+    }
+
+    default List<WorkOrder> findAllCompletedInPeriod(LocalDateTime start, LocalDateTime end) {
+        return findCompletedByScopeInPeriod(null, null, null, start, end);
+    }
+
+    default List<WorkOrder> findCompletedByScopeInPeriod(
+            Long institutionId,
+            Long departmentId,
+            Long equipmentId,
+            LocalDateTime start,
+            LocalDateTime end
+    ) {
+        Specification<WorkOrder> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            predicates.add(cb.equal(root.get("status"), WorkOrderStatus.COMPLETED));
+            if (institutionId != null) {
+                predicates.add(cb.equal(root.get("equipment").get("institution").get("id"), institutionId));
+            }
+            if (departmentId != null) {
+                predicates.add(cb.equal(root.get("equipment").get("department").get("id"), departmentId));
+            }
+            if (equipmentId != null) {
+                predicates.add(cb.equal(root.get("equipment").get("id"), equipmentId));
+            }
+            if (start != null) {
+                predicates.add(cb.greaterThanOrEqualTo(root.get("actualEndDate"), start));
+            }
+            if (end != null) {
+                predicates.add(cb.lessThanOrEqualTo(root.get("actualStartDate"), end));
+            }
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+        return findAll(spec, Sort.by(Sort.Direction.DESC, "actualEndDate"));
+    }
 
     long countByAssignedTechnicianIdAndStatus(Long technicianId, WorkOrderStatus status);
 

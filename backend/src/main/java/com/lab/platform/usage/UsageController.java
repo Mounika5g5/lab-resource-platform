@@ -23,16 +23,18 @@ public class UsageController {
     @PostMapping("/bookings/{id}/check-in")
     public ResponseEntity<ApiResponse<Booking>> checkIn(
             @PathVariable Long id,
+            @RequestHeader(value = "X-Timezone", required = false) String timezone,
             @AuthenticationPrincipal UserPrincipal caller) {
-        Booking booking = usageService.checkIn(id, caller);
+        Booking booking = usageService.checkIn(id, caller, timezone);
         return ResponseEntity.ok(ApiResponse.ok("Session started successfully. Equipment is now In Use.", booking));
     }
 
     @PostMapping("/bookings/{id}/check-out")
     public ResponseEntity<ApiResponse<Booking>> checkOut(
             @PathVariable Long id,
+            @RequestHeader(value = "X-Timezone", required = false) String timezone,
             @AuthenticationPrincipal UserPrincipal caller) {
-        Booking booking = usageService.checkOut(id, caller);
+        Booking booking = usageService.checkOut(id, caller, timezone);
         return ResponseEntity.ok(ApiResponse.ok("Session completed successfully. Equipment is now available.", booking));
     }
 

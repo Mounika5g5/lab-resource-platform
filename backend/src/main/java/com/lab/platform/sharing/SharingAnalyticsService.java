@@ -426,6 +426,9 @@ public class SharingAnalyticsService {
     }
 
     private Long getInstitutionId(User user) {
+        if (user.getInstitution() != null) {
+            return user.getInstitution().getId();
+        }
         if (user.getDepartment() != null && user.getDepartment().getInstitution() != null) {
             return user.getDepartment().getInstitution().getId();
         }

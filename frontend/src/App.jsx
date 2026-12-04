@@ -50,7 +50,7 @@ export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
-        <div className="min-h-screen bg-slate-50 flex flex-col font-sans">
+        <div className="min-h-screen flex flex-col font-sans text-slate-800">
           <Navbar />
           <main className="flex-1">
             <Routes>
@@ -439,9 +439,22 @@ export default function App() {
           </main>
 
           {/* Footer */}
-          <footer className="bg-white border-t border-slate-200 py-6 text-center text-xs text-slate-500">
-            <div className="max-w-7xl mx-auto px-4">
-              Lab Resource Utilization Platform • Developed for Multi-Institution Equipment Sharing &amp; Optimization
+          <footer className="bg-white/90 backdrop-blur-sm border-t border-slate-200/80 py-8 mt-12">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
+              <div className="flex items-center gap-2.5">
+                <div className="w-6 h-6 bg-teal-700 rounded-md flex items-center justify-center text-white font-bold text-[11px] shadow-xs">
+                  LR
+                </div>
+                <span className="font-semibold text-slate-700">LabResource Platform</span>
+                <span className="hidden sm:inline text-slate-300">•</span>
+                <span className="hidden sm:inline">Multi-Institution Equipment Sharing &amp; Optimization</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-4 text-slate-500 font-medium">
+                <Link to="/catalog" className="hover:text-teal-700 transition">Catalog</Link>
+                <Link to="/sharing/equipment" className="hover:text-teal-700 transition">Shared Labs</Link>
+                <Link to="/sharing/agreements" className="hover:text-teal-700 transition">Agreements</Link>
+                <Link to="/status" className="hover:text-teal-700 transition">Live Monitor</Link>
+              </div>
             </div>
           </footer>
         </div>

@@ -6,12 +6,14 @@ import com.lab.platform.auth.UserRepository;
 import com.lab.platform.common.BadRequestException;
 import com.lab.platform.common.ConflictException;
 import com.lab.platform.common.ResourceNotFoundException;
+import com.lab.platform.common.TimeZoneUtils;
 import com.lab.platform.common.UnauthorizedException;
 import com.lab.platform.equipment.Equipment;
 import com.lab.platform.equipment.EquipmentRepository;
 import com.lab.platform.equipment.EquipmentStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,6 +33,9 @@ public class BookingService {
     private final UserRepository userRepository;
     private final com.lab.platform.sharing.SharingService sharingService;
     private final com.lab.platform.usage.EquipmentStatusPublisher statusPublisher;
+
+    @Value("${app.timezone:Asia/Kolkata}")
+    private String platformTimezone;
 
     public BookingService(BookingRepository bookingRepository,
                           EquipmentRepository equipmentRepository,
@@ -249,10 +254,15 @@ public class BookingService {
 
     @Transactional
     public Booking shiftToCurrentTime(Long bookingId, String currentUserEmail) {
+        return shiftToCurrentTime(bookingId, currentUserEmail, null);
+    }
+
+    @Transactional
+    public Booking shiftToCurrentTime(Long bookingId, String currentUserEmail, String callerTimezone) {
         Booking booking = bookingRepository.findById(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking not found with id: " + bookingId));
 
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = TimeZoneUtils.nowInZone(callerTimezone, platformTimezone);
         booking.setStartTime(now.minusMinutes(2));
         booking.setEndTime(now.plusHours(1));
         booking.setStatus(BookingStatus.CONFIRMED);
