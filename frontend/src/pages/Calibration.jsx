@@ -20,7 +20,7 @@ import {
 import { getDownloadToken, getDownloadUrlByToken } from '../api/fileApi';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
-import { canManageEquipment } from '../utils/roleHelper';
+import { canRecordCalibration } from '../utils/roleHelper';
 import FileUpload from '../components/common/FileUpload';
 
 export default function Calibration() {
@@ -36,6 +36,7 @@ export default function Calibration() {
   // Modal State
   const [showRecordModal, setShowRecordModal] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [modalError, setModalError] = useState('');
   const [certFile, setCertFile] = useState(null);
   const [formData, setFormData] = useState({
     equipmentId: '',
@@ -84,13 +85,14 @@ export default function Calibration() {
 
     try {
       setSubmitting(true);
+      setModalError('');
       await recordCalibration({
         equipmentId: Number(formData.equipmentId),
         calibrationDate: formData.calibrationDate,
         nextDueDate: formData.expirationDate,
         expirationDate: formData.expirationDate,
-        performedBy: formData.calibratedBy || user?.name || 'Authorized Technician',
-        calibratedBy: formData.calibratedBy || user?.name || 'Authorized Technician',
+        performedBy: formData.calibratedBy || user?.name || user?.fullName || 'Authorized Technician',
+        calibratedBy: formData.calibratedBy || user?.name || user?.fullName || 'Authorized Technician',
         notes: formData.certificateNotes,
         certificateNotes: formData.certificateNotes,
         certificateUrl: certFile?.storedFileName || null,
@@ -99,6 +101,7 @@ export default function Calibration() {
 
       setShowRecordModal(false);
       setCertFile(null);
+      setModalError('');
       setFormData({
         equipmentId: '',
         calibrationDate: new Date().toISOString().slice(0, 10),
@@ -108,7 +111,7 @@ export default function Calibration() {
       });
       fetchData();
     } catch (err) {
-      alert(err.message || 'Failed to record calibration.');
+      setModalError(err.message || 'Failed to record calibration.');
     } finally {
       setSubmitting(false);
     }
@@ -118,6 +121,17 @@ export default function Calibration() {
     const filePath = record.certificateUrl || record.certificateDocumentPath;
     if (!filePath) return;
     try {
+      if (filePath.startsWith('http://') || filePath.startsWith('https://')) {
+        window.open(filePath, '_blank');
+        return;
+      }
+      if (filePath.includes('/files/download?token=')) {
+        const tokenPart = filePath.split('token=')[1]?.split('&')[0];
+        if (tokenPart) {
+          window.open(getDownloadUrlByToken(tokenPart), '_blank');
+          return;
+        }
+      }
       const tokenRes = await getDownloadToken(
         filePath,
         `Calibration_Cert_${record.assetTag || record.equipmentCode || record.equipmentName}.pdf`,
@@ -154,7 +168,7 @@ export default function Calibration() {
     }
   };
 
-  const canManage = canManageEquipment(user);
+  const canManage = canRecordCalibration(user);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
@@ -358,6 +372,11 @@ export default function Calibration() {
         <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
             <h3 className="text-base font-bold text-slate-900">Record Equipment Calibration</h3>
+            {modalError && (
+              <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-xs font-medium">
+                {modalError}
+              </div>
+            )}
             <form onSubmit={handleRecordCalibration} className="space-y-4">
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">

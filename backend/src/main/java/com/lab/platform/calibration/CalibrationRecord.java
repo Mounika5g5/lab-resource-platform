@@ -35,6 +35,7 @@ public class CalibrationRecord {
 
     private String performedBy;
 
+    @Column(length = 1000)
     private String certificateUrl;
 
     @Column(length = 2000)

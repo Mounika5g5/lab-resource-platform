@@ -73,6 +73,15 @@ export function canManageEquipment(user) {
 }
 
 /**
+ * Roles permitted to upload/record calibration certificates on backend:
+ * Lab Manager, Lab Technician, Institution Admin, System Admin.
+ */
+export function canRecordCalibration(user) {
+  const r = normalizeRole(user?.role);
+  return ['LAB_MANAGER', 'LAB_TECHNICIAN', 'INSTITUTION_ADMIN', 'SYSTEM_ADMIN'].includes(r);
+}
+
+/**
  * Roles permitted to submit inter-institution access requests:
  * Researchers/Students and Department Heads who belong to an institution.
  */

@@ -19,8 +19,10 @@ RUN ./mvnw clean package -DskipTests
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
 
-# Add unprivileged user for security
-RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+# Add unprivileged user and prepare writable directories
+RUN addgroup -S appgroup && adduser -S appuser -G appgroup \
+  && mkdir -p /app/uploads /app/data \
+  && chown -R appuser:appgroup /app
 USER appuser
 
 # Copy built JAR from builder stage

@@ -2,7 +2,7 @@ import React, { useState, useRef } from 'react';
 import { uploadFile } from '../../api/fileApi';
 import { Upload, FileCheck, AlertCircle, Loader2, X } from 'lucide-react';
 
-export default function FileUpload({ onUploadSuccess, label = "Upload Document or Certificate", accept = ".pdf,.png,.jpg,.jpeg", maxSizeMB = 10 }) {
+export default function FileUpload({ onUploadSuccess, label = "Upload Document or Certificate", accept = ".pdf,.png,.jpg,.jpeg,.webp", maxSizeMB = 20 }) {
   const [dragOver, setDragOver] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState(null);
@@ -19,9 +19,9 @@ export default function FileUpload({ onUploadSuccess, label = "Upload Document o
     }
 
     const ext = file.name.split('.').pop().toLowerCase();
-    const allowed = ['pdf', 'png', 'jpg', 'jpeg'];
+    const allowed = ['pdf', 'png', 'jpg', 'jpeg', 'webp'];
     if (!allowed.includes(ext)) {
-      setError(`Invalid file type. Allowed: PDF, PNG, JPG, JPEG.`);
+      setError(`Invalid file type. Allowed: PDF, PNG, JPG, JPEG, WEBP.`);
       return;
     }
 
@@ -95,6 +95,7 @@ export default function FileUpload({ onUploadSuccess, label = "Upload Document o
             className="hidden"
             onChange={(e) => {
               if (e.target.files?.[0]) handleFileSelect(e.target.files[0]);
+              e.target.value = '';
             }}
           />
 
@@ -112,7 +113,7 @@ export default function FileUpload({ onUploadSuccess, label = "Upload Document o
                 Click to upload or drag &amp; drop
               </p>
               <p className="text-[11px] text-slate-500">
-                PDF, PNG, JPG (Max {maxSizeMB} MB)
+                PDF, PNG, JPG, WEBP (Max {maxSizeMB} MB)
               </p>
             </div>
           )}
